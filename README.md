@@ -1,6 +1,6 @@
 # Stem Garden
 
-Splits a song into up to 35 tracks: lead and backing vocals, drums and each piece of the kit, congas, tambourine and other
+Splits a song into up to 37 tracks: lead and backing vocals, drums and each piece of the kit, congas, tambourine and other
 percussion, bass, electric and acoustic guitar, piano, synth, organ, strings, wind and more. It runs entirely on your computer,
 from a web page or from the terminal.
 
@@ -12,7 +12,7 @@ bar. Each flower takes its shape from the loudness of its track, so every song g
 ## Install
 
 You need nothing beforehand: the first start installs Python, ffmpeg, the build that uses your graphics card and the models,
-all inside the program's folder. It downloads 4 to 6 GB, once, and shows how much of the models is done and the time left.
+all inside the program's folder. It downloads 5 to 7 GB, once, and shows how much of the models is done and the time left.
 
 **Windows:** [download the ZIP](https://github.com/Jafz2001/stem-garden/archive/refs/heads/main.zip), extract it and
 double-click `stem-garden.bat`. If Windows says it does not recognise the app, choose *More info* and *Run anyway*. If it asks
@@ -49,19 +49,19 @@ Songs are separated one at a time; the rest wait their turn.
 | `choir` | soprano, alto, tenor, bass voice | [SCNet Masked](https://huggingface.co/rbustos89/scnetmskedchoir), rbustos89 | experimental | not stated | 37 s | 0.3 GB |
 | `instruments` | drums, percussion, bass, guitar, piano, other | BS-RoFormer SW, jarredou; percussion, MVSep Mega 53 | bass 14.6, drums with percussion 14.1 | not stated; MIT | 123 s | 2.0 GB |
 | `guitars` | electric, acoustic | [MVSep Mega 53](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21), ZFTurbo | no public score | MIT | 50 s | 1.4 GB |
-| `sounds` | synth, organ, strings, wind, the rest | MVSep Mega 53 | [wind 8.63](https://mvsep.com/quality_checker/leaderboard/wind), [strings 0.20](https://mvsep.com/quality_checker/leaderboard/strings) | MIT | 53 s | 1.5 GB |
+| `sounds` | strings, synth, organ, wind, the rest | strings, [BS-RoFormer Bowed Strings v2](https://huggingface.co/gilliaan/Stem-Separation-Models), gilliaan; the others, MVSep Mega 53 | [strings 4.69](https://mvsep.com/quality_checker/leaderboard/strings), [wind 8.63](https://mvsep.com/quality_checker/leaderboard/wind) | CC BY-NC-SA 4.0 (not for commercial use); MIT | 116 s | 1.5 GB |
 | `percussion` | congas and bongos, tambourine, bells, triangle, wind chimes, other percussion | MVSep Mega 53 | no public score | MIT | 56 s | 1.6 GB |
-| `drums` | kick, snare, toms, hi-hat, ride, crash | MDX23C DrumSep, aufr33 and jarredou | [kick 14.53, snare 9.78, toms 10.59](https://mvsep.com/quality_checker/leaderboard/drumsep5) | not stated | 34 s | 0.9 GB |
+| `drums` | kick, snare, toms, hi-hat, ride, crash | [MDX23C DrumSep 5 stems](https://huggingface.co/bitnimble/stem_separation), jarredou; ride and crash, MDX23C DrumSep 6 stems, aufr33 and jarredou | [kick 16.66, snare 11.53, toms 12.32, hi-hat 4.05](https://mvsep.com/quality_checker/leaderboard/drumsep5) | not stated | 57 s | 0.9 GB |
 
 - **Sound:** every track is a stereo WAV at 44.1 kHz, 32-bit float. That is what the models work at: a song at 48 or 96 kHz is
   converted. All the tracks have the length of the song and start with it.
-- **Time and VRAM** are measured on an RTX 3060 with a 6-minute song. Everything together takes about 8 minutes.
+- **Time and VRAM** are measured on an RTX 3060 with a 6-minute song. Everything together takes about 10 minutes.
 - **Quality** is the signal-to-distortion ratio in the public MVSEP tests for
   [instruments](https://mvsep.com/quality_checker/multisong_leaderboard) and
   [lead vocals](https://mvsep.com/quality_checker/leaderboard/lead_back_vocals): higher is better, and 1 dB can be heard.
 - **Backing vocals** come out in one track, however many singers there are. The choir model was made for choirs: with pop
   harmonies, the voices may get mixed up.
-- **Guitars, sounds and percussion** come from one model for 53 instruments. Its author warns that it may do worse than a model
+- **Guitars, percussion, synth, organ and wind** come from one model for 53 instruments. Its author warns that it may do worse than a model
   made for a single one.
 - **Licences** are those of the models, which are downloaded from their authors and are not part of this repository. Where none is
   stated, ask the author before using the model in a product.
@@ -72,7 +72,7 @@ Songs are separated one at a time; the rest wait their turn.
 |---|---|---|
 | Graphics card | none, but it is far slower | NVIDIA with 4 GB of VRAM or more |
 | Memory | 8 GB | 16 GB |
-| Free disk | 12 GB, plus 0.7 GB per minute of music with every track | |
+| Free disk | 13 GB, plus 0.7 GB per minute of music with every track | |
 | System | 64-bit Windows, macOS or Linux | |
 
 The minimum memory and the 4 GB card are estimates from what it uses at its peak: 4.8 GB of memory and 2 GB of VRAM. Without a

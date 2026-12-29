@@ -15,7 +15,7 @@ if "%~1"=="" if not "%CODE%"=="0" pause
 exit /b %CODE%
 
 :install
-echo Setting up Stem Garden, first time only. This downloads 4 to 6 GB... 1>&2
+echo Setting up Stem Garden, first time only. This downloads 5 to 7 GB... 1>&2
 set "UV=%ROOT%.uv\uv.exe"
 for /f "delims=" %%U in ('where uv 2^>nul') do set "UV=%%U"
 if not exist "%UV%" (

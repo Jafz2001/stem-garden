@@ -83,7 +83,7 @@ def test_a_part_brings_the_ones_it_comes_from():
 
 def test_every_instrument_of_a_cut_reaches_its_stage():
     for stage in STAGES:
-        assert models.CUTS.get(stage.model, list(stage.outputs)) == list(stage.outputs)
+        assert set(stage.outputs) <= set(models.CUTS.get(stage.model, stage.outputs))
 
 
 def test_the_download_counts_every_missing_model_once(tmp_path, monkeypatch):

@@ -22,7 +22,7 @@
 [data-track=bass] { --c: var(--cobalt); }
 :is([data-track=guitar], [data-track=electric], [data-track=acoustic]) { --c: var(--magenta); }
 [data-track=piano] { --c: var(--white); }
-:is([data-track=other], [data-track=instrumental], [data-track=synth], [data-track=organ], [data-track=strings], [data-track=wind], [data-track=rest]) { --c: var(--teal); }
+:is([data-track=other], [data-track=instrumental], [data-track=synth], [data-track=organ], [data-track=strings], [data-track=wind], [data-track=rest], [data-track=unbowed]) { --c: var(--teal); }
 [data-track=bleed] { --c: var(--soft); }
 
 * { box-sizing: border-box; min-width: 0; }

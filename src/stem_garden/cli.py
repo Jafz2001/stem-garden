@@ -126,7 +126,7 @@ def _parser() -> argparse.ArgumentParser:
     command("show", show, "The tracks of a song").add_argument("song")
     command("cancel", cancel, "Stop a running split", ()).add_argument("song")
     command("resume", resume, "Continue a waiting song (used by the page)", ()).add_argument("song")
-    command("models", download_models, "Download the missing models, about 3 GB in total", ())
+    command("models", download_models, "Download the missing models, almost 4 GB in total", ())
     c = command("open", open_page, "Open the page in the browser", ())
     c.add_argument("--port", type=int, default=8745)
     c.add_argument("--no-browser", dest="browser", action="store_false")

@@ -12,14 +12,14 @@ const OPTIONS = {  // what each part offers: when adding a song, and later on a 
   choir: ['Voices of the choir', 'Split the choir'],
   instruments: ['Instruments', 'Split the instruments'],
   guitars: ['Guitars', 'Split the guitars'],
-  sounds: ['Synth, organ, strings, wind', 'Split the other sounds'],
+  sounds: ['Strings, synth, organ, wind', 'Split the other sounds'],
   drums: ['Drum kit', 'Split the drum kit'],
   percussion: ['Congas, tambourine, bells', 'Split the percussion'],
 };
 const INSIDE = {  // what each track opens into
   vocals: 'the voices', backing: 'the choir', drums: 'the kit', percussion: 'the percussion', guitar: 'the guitars', other: 'the sounds',
 };
-const THROUGH = ['instrumental', 'rhythm'];  // they give up their row to the tracks that come out of them
+const THROUGH = ['instrumental', 'rhythm', 'cymbals', 'unbowed'];  // they give up their row to the tracks that come out of them
 const IN_BLOOM = 'c4e8d0f4b8dcf0c8e4bcecd4f8c0e0d8';  // the shape of a flower that has no song yet
 
 const { stages, tracks: CATALOG, sampleRate } = await read(['start']);
@@ -343,7 +343,7 @@ function showChoice() {
 const bed = ({ key, source, tracks }) => h('label', {},
   h('input', { type: 'checkbox', name: 'parts', value: key, checked: true, disabled: !source }),  // the first is always needed
   h('strong', {}, OPTIONS[key][0]),
-  h('span', { class: 'flowers' }, tracks.filter((track) => track !== 'rhythm' && track !== 'bleed').map((track) =>
+  h('span', { class: 'flowers' }, tracks.filter((track) => !['rhythm', 'cymbals', 'unbowed', 'bleed'].includes(track)).map((track) =>
     h('span', { data: { track } }, flower(track, IN_BLOOM), h('small', {}, CATALOG[track].name)))));
 
 const split = attempt(async (file, chosen) => {

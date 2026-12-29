@@ -22,9 +22,9 @@ run installs everything and downloads the models, which can take several minutes
    | `choir` | soprano, alto, tenor, low (experimental: judge the result before relying on it) |
    | `instruments` | drums, percussion, rhythm (both together), bass, guitar, piano, other, bleed (vocal leftovers) |
    | `guitars` | electric, acoustic |
-   | `sounds` | synth, organ, strings, wind, rest |
+   | `sounds` | strings, synth, organ, wind, rest, unbowed (all but the strings) |
    | `percussion` | congas (bongos too), tambourine, bells, triangle, chimes, clatter (the other percussion) |
-   | `drums` | kick, snare, toms, hihat, ride, crash |
+   | `drums` | kick, snare, toms, hihat, ride, crash, cymbals (ride and crash together) |
 
    Join several with commas (`backing,guitars`). Each one brings the ones it needs. Without `--parts` it does everything, which
    takes several times longer than `vocals`.

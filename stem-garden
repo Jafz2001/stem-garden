@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 VENV="$ROOT/.venv"
 case "$(uname -s)" in MINGW*|MSYS*) PY="$VENV/Scripts/python.exe" ;; *) PY="$VENV/bin/python" ;; esac
 if ! cmp -s "$ROOT/pyproject.toml" "$VENV/ready"; then
-  echo "Setting up Stem Garden, first time only. This downloads 4 to 6 GB..." >&2
+  echo "Setting up Stem Garden, first time only. This downloads 5 to 7 GB..." >&2
   UV="$(command -v uv || echo "$ROOT/.uv/uv")"
   if [ ! -x "$UV" ]; then
     INSTALLER=https://astral.sh/uv/install.sh

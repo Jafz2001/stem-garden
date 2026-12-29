@@ -3,8 +3,8 @@
 const PETALS = {
   vocals: 9, lead: 9, backing: 12, soprano: 14, alto: 10, tenor: 8, low: 6,
   instrumental: 14, bass: 6, guitar: 11, electric: 7, acoustic: 13, piano: 16, bleed: 5,
-  other: 8, synth: 10, organ: 15, strings: 12, wind: 7, rest: 5,
-  rhythm: 12, drums: 12, kick: 5, snare: 7, toms: 6, hihat: 13, ride: 10, crash: 9,
+  other: 8, synth: 10, organ: 15, strings: 12, wind: 7, rest: 5, unbowed: 8,
+  rhythm: 12, drums: 12, kick: 5, snare: 7, toms: 6, hihat: 13, ride: 10, crash: 9, cymbals: 11,
   percussion: 8, congas: 5, tambourine: 14, bells: 6, triangle: 3, chimes: 11, clatter: 7,
 };
 
