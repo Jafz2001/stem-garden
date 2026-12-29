@@ -20,11 +20,10 @@ run installs everything and downloads the models, which can take several minutes
    | `vocals` | vocals, instrumental |
    | `backing` | lead, backing |
    | `choir` | soprano, alto, tenor, low (experimental: judge the result before relying on it) |
-   | `instruments` | drums, bass, guitar, piano, other, bleed (vocal leftovers) |
+   | `instruments` | drums, percussion, rhythm (both together), bass, guitar, piano, other, bleed (vocal leftovers) |
    | `guitars` | electric, acoustic |
    | `sounds` | synth, organ, strings, wind, rest |
-   | `percussion` | percussion, kit (the drums without it) |
-   | `congas` | congas (bongos too), tambourine, bells, triangle, chimes, clatter (the other percussion) |
+   | `percussion` | congas (bongos too), tambourine, bells, triangle, chimes, clatter (the other percussion) |
    | `drums` | kick, snare, toms, hihat, ride, crash |
 
    Join several with commas (`backing,guitars`). Each one brings the ones it needs. Without `--parts` it does everything, which
@@ -37,7 +36,7 @@ run installs everything and downloads the models, which can take several minutes
 
 - If it exits with code 1, the last line is `{"event": "error", "error": "…"}`.
 - Repeating a command is safe: what is already separated is not done again. Asking for more parts only does the new ones.
-- Children add up to their parent, or very nearly: vocals + instrumental is the song, and drums + bass + guitar + piano + other + bleed is the
+- Children add up to their parent, or very nearly: vocals + instrumental is the song, and rhythm + bass + guitar + piano + other + bleed is the
   instrumental. `parent` tells where each track comes from. Do not add a track to its own children.
 - `level` below -60 dB means the instrument is barely in the song.
 - Songs are separated one at a time; if another is running, this one waits its turn.

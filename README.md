@@ -47,11 +47,10 @@ Songs are separated one at a time; the rest wait their turn.
 | `vocals` | vocals, instrumental | [BS-RoFormer ft1](https://huggingface.co/anvuew/BS-RoFormer), anvuew | vocals 11.5, instrumental 17.8 | GPL-3.0 | 58 s | 1.9 GB |
 | `backing` | lead, backing | [BS-RoFormer Karaoke](https://huggingface.co/anvuew/karaoke_bs_roformer), anvuew | lead 10.2 | GPL-3.0 | 53 s | 1.5 GB |
 | `choir` | soprano, alto, tenor, bass voice | [SCNet Masked](https://huggingface.co/rbustos89/scnetmskedchoir), rbustos89 | experimental | not stated | 37 s | 0.3 GB |
-| `instruments` | drums, bass, guitar, piano, other | BS-RoFormer SW, jarredou | bass 14.6, drums 14.1 | not stated | 59 s | 2.0 GB |
+| `instruments` | drums, percussion, bass, guitar, piano, other | BS-RoFormer SW, jarredou; percussion, MVSep Mega 53 | bass 14.6, drums with percussion 14.1 | not stated; MIT | 123 s | 2.0 GB |
 | `guitars` | electric, acoustic | [MVSep Mega 53](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21), ZFTurbo | no public score | MIT | 50 s | 1.4 GB |
 | `sounds` | synth, organ, strings, wind, the rest | MVSep Mega 53 | no public score | MIT | 53 s | 1.5 GB |
-| `percussion` | percussion, drum kit | MVSep Mega 53 | no public score | MIT | 64 s | 1.3 GB |
-| `congas` | congas and bongos, tambourine, bells, triangle, wind chimes, other percussion | MVSep Mega 53 | no public score | MIT | 56 s | 1.6 GB |
+| `percussion` | congas and bongos, tambourine, bells, triangle, wind chimes, other percussion | MVSep Mega 53 | no public score | MIT | 56 s | 1.6 GB |
 | `drums` | kick, snare, toms, hi-hat, ride, crash | MDX23C DrumSep, aufr33 and jarredou | no public score | not stated | 34 s | 0.9 GB |
 
 - **Sound:** every track is a stereo WAV at 44.1 kHz, 32-bit float. That is what the models work at: a song at 48 or 96 kHz is

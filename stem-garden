@@ -6,13 +6,15 @@ ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 VENV="$ROOT/.venv"
 case "$(uname -s)" in MINGW*|MSYS*) PY="$VENV/Scripts/python.exe" ;; *) PY="$VENV/bin/python" ;; esac
 if ! cmp -s "$ROOT/pyproject.toml" "$VENV/ready"; then
-  echo "Setting up Stem Garden, first time only. This downloads 3 to 5 GB..." >&2
+  echo "Setting up Stem Garden, first time only. This downloads 4 to 6 GB..." >&2
   UV="$(command -v uv || echo "$ROOT/.uv/uv")"
   if [ ! -x "$UV" ]; then
     INSTALLER=https://astral.sh/uv/install.sh
     { curl -LsSf $INSTALLER || wget -qO- $INSTALLER; } | UV_UNMANAGED_INSTALL="$ROOT/.uv" sh >&2
   fi
-  [ -x "$PY" ] || "$UV" venv -q --python 3.12 "$VENV"
+  # Without the mark, an install was cut off half way: what it left cannot be repaired.
+  [ -f "$VENV/ready" ] || { rm -rf "$VENV"; "$UV" venv -q --python 3.12 "$VENV"; }
+  rm -f "$VENV/ready"
   "$UV" pip install --python "$PY" --torch-backend auto -e "$ROOT" >&2
   cp "$ROOT/pyproject.toml" "$VENV/ready"
   "$PY" -m stem_garden models || echo "Any missing model will be downloaded when it is needed." >&2

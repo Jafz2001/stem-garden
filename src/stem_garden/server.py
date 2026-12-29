@@ -57,7 +57,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def start(self):
         self._json({
-            "stages": [{"key": s.key, "name": s.name, "source": s.source, "tracks": s.tracks} for s in STAGES],
+            "stages": [{"key": s.key, "part": s.part, "name": s.name, "source": s.source, "tracks": s.tracks} for s in STAGES],
             "tracks": {k: {"name": t.name, "parent": t.parent} for k, t in TRACKS.items()},
             "sampleRate": audio.SAMPLE_RATE,
         })

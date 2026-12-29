@@ -4,7 +4,7 @@ const PETALS = {
   vocals: 9, lead: 9, backing: 12, soprano: 14, alto: 10, tenor: 8, low: 6,
   instrumental: 14, bass: 6, guitar: 11, electric: 7, acoustic: 13, piano: 16, bleed: 5,
   other: 8, synth: 10, organ: 15, strings: 12, wind: 7, rest: 5,
-  drums: 12, kit: 12, kick: 5, snare: 7, toms: 6, hihat: 13, ride: 10, crash: 9,
+  rhythm: 12, drums: 12, kick: 5, snare: 7, toms: 6, hihat: 13, ride: 10, crash: 9,
   percussion: 8, congas: 5, tambourine: 14, bells: 6, triangle: 3, chimes: 11, clatter: 7,
 };
 
@@ -59,7 +59,7 @@ function stem(from, to, thickness, growth, hushed = false) {
   return [svg('path', { d, class: 'path' }), alive];
 }
 
-const FORKS = { null: .34, instrumental: .54 }, OUTER = .8, INNER = .9;  // where each fork opens, 0 to 1
+const FORKS = { null: .34, instrumental: .54, rhythm: .68 }, OUTER = .8, INNER = .9;  // where each fork opens, 0 to 1
 
 /** Draws the plant and returns the height of the root. `nodes` are {key, parent, y, level, hushed}, with a null `y` when the
  *  track is not in view; `growth(parent)` tells, 0 to 1, how far the branches that leave `parent` have grown. */

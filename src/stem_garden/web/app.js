@@ -6,25 +6,28 @@ import { Player } from './player.js';
 
 const $ = (id) => document.getElementById(id);
 const SILENCE = -60;  // dB: below this, the track is barely in the song
-const OPTIONS = {  // what each stage offers: when adding a song, and later on a finished one
+const OPTIONS = {  // what each part offers: when adding a song, and later on a finished one
   vocals: ['Vocals and instrumental', 'Split the vocals'],
   backing: ['Lead and backing vocals', 'Split lead and backing vocals'],
   choir: ['Voices of the choir', 'Split the choir'],
   instruments: ['Instruments', 'Split the instruments'],
   guitars: ['Guitars', 'Split the guitars'],
   sounds: ['Synth, organ, strings, wind', 'Split the other sounds'],
-  percussion: ['Percussion', 'Split the percussion'],
-  congas: ['Congas, tambourine, bells', 'Split congas, tambourine and bells'],
   drums: ['Drum kit', 'Split the drum kit'],
+  percussion: ['Congas, tambourine, bells', 'Split the percussion'],
 };
 const INSIDE = {  // what each track opens into
   vocals: 'the voices', backing: 'the choir', drums: 'the kit', percussion: 'the percussion', guitar: 'the guitars', other: 'the sounds',
 };
-const THROUGH = ['instrumental', 'kit'];  // they give up their row to the tracks that come out of them
+const THROUGH = ['instrumental', 'rhythm'];  // they give up their row to the tracks that come out of them
 const IN_BLOOM = 'c4e8d0f4b8dcf0c8e4bcecd4f8c0e0d8';  // the shape of a flower that has no song yet
 
 const { stages, tracks: CATALOG, sampleRate } = await read(['start']);
 const idInAddress = () => decodeURIComponent(location.hash.slice(1)) || null;
+const parts = Object.keys(OPTIONS).map((key) => {
+  const own = stages.filter((stage) => stage.part === key);
+  return { key, source: own[0].source, tracks: Object.keys(CATALOG).filter((track) => own.some((stage) => stage.tracks.includes(track))) };
+});
 let songs = [], toUpload = [], drawn, growing, hideNotice, frame;
 let current = idInAddress();
 let solo = null;  // the track heard on its own; null = all of them
@@ -47,8 +50,8 @@ const attempt = (action) => (...args) => action(...args).catch(notify);
 
 // Which tracks are shown and which are heard
 
-const stagesOf = (s) => stages.filter((stage) => s.parts.includes(stage.key));
-const isDone = (s, stage) => stage.tracks.every((key) => key in s.tracks);
+const stagesOf = (s) => stages.filter((stage) => s.parts.includes(stage.part));
+const isDone = (s, { tracks }) => tracks.every((key) => key in s.tracks);
 const place = (s, key) => `${key} ${s.id}`;  // each song remembers what it has open
 const isOpen = (s, key) => opened.has(place(s, key));
 
@@ -68,12 +71,14 @@ function fractionOf(s, stage) {
 /** The tracks a song has or is about to have. */
 const expected = (s) => new Set(isActive(s) ? stagesOf(s).flatMap((stage) => stage.tracks) : Object.keys(s.tracks));
 
+const givesUp = (key, keys) => THROUGH.includes(key) && [...keys].some((other) => CATALOG[other].parent === key);
+
 /** The ones in view; `row` tells whether they take one. */
 function tracksOf(s) {
-  const keys = expected(s), gives = new Set([...keys].map((key) => CATALOG[key].parent).filter((parent) => THROUGH.includes(parent)));
+  const keys = expected(s);
   return Object.keys(CATALOG)
     .filter((key) => keys.has(key) && lineage(key).slice(1).every((open) => isOpen(s, open)))
-    .map((key) => ({ key, ...CATALOG[key], row: !gives.has(key), ...s.tracks[key] }));
+    .map((key) => ({ key, ...CATALOG[key], row: !givesUp(key, keys), ...s.tracks[key] }));
 }
 
 const isHeard = ({ key }) => !solo || lineage(key).includes(solo);
@@ -81,7 +86,7 @@ const isHeard = ({ key }) => !solo || lineage(key).includes(solo);
 /** The tracks that come out of this one, if they are all ready. */
 function pieces(s, key) {
   const all = [...expected(s)].filter((piece) => holder(piece) === key);
-  return all.every((piece) => piece in s.tracks) ? all.filter((piece) => !all.some((other) => CATALOG[other].parent === piece)) : [];
+  return all.every((piece) => piece in s.tracks) ? all : [];
 }
 
 /** What sounds for a track: itself or, if it is open, its pieces. Never both, so that nothing is heard twice. */
@@ -153,7 +158,7 @@ function status(s) {
       h('p', {}, s.state === 'error' ? `It did not finish: ${s.error}.` : 'You cancelled it before it finished.'),
       button('Keep splitting', request('resume', { parts: s.parts }), 'primary'));
   }
-  const possible = stages.filter((stage) => !isDone(s, stage) && stage.source in s.tracks);
+  const possible = parts.filter((part) => !isDone(s, part) && part.source in s.tracks);
   return possible.length && h('section', { class: 'status further' },
     possible.map(({ key }) => button(OPTIONS[key][1], request('resume', { parts: key }))));
 }
@@ -197,7 +202,7 @@ function draw() {
     player.pause();
     solo = null;
   }
-  player.load(s, Object.keys(s.tracks).filter((key) => !THROUGH.includes(key) || pieces(s, key).length === 0));
+  player.load(s, Object.keys(s.tracks).filter((key, _, keys) => !givesUp(key, keys)));
   showWhatIsHeard(s);
   if (isActive(s)) showProgress(s);
 }
@@ -285,7 +290,7 @@ const togglePlay = () => player.playing ? player.pause() : player.play();
 // Saved songs
 
 const mainTracks = (s) => Object.entries(s.tracks).filter(([key, { level }]) =>
-  !['instrumental', 'bleed'].includes(key) && !holder(key) && level > SILENCE);
+  ![...THROUGH, 'bleed'].includes(key) && !holder(key) && level > SILENCE);
 
 const bouquet = (tracks) => h('span', { class: 'bouquet' },
   tracks.map(([key, { shape }]) => h('span', { data: { track: key } }, flower(key, shape))));
@@ -319,11 +324,11 @@ function ask(files = []) {
 /** Each part goes with the ones it comes from, and without them it goes too. */
 function matchParts({ target }) {
   const box = (key) => $('parts').querySelector(`[value=${key}]`);
-  for (const stage of target.checked ? stages.toReversed() : stages) {
-    const base = stages.find((other) => other.tracks.includes(stage.source));
+  for (const part of target.checked ? parts.toReversed() : parts) {
+    const base = parts.find((other) => other.tracks.includes(part.source));
     if (!base) continue;
-    if (target.checked && box(stage.key).checked) box(base.key).checked = true;
-    if (!target.checked && !box(base.key).checked) box(stage.key).checked = false;
+    if (target.checked && box(part.key).checked) box(base.key).checked = true;
+    if (!target.checked && !box(base.key).checked) box(part.key).checked = false;
   }
   showChoice();
 }
@@ -338,13 +343,13 @@ function showChoice() {
 const bed = ({ key, source, tracks }) => h('label', {},
   h('input', { type: 'checkbox', name: 'parts', value: key, checked: true, disabled: !source }),  // the first is always needed
   h('strong', {}, OPTIONS[key][0]),
-  h('span', { class: 'flowers' }, tracks.filter((track) => track !== 'kit' && track !== 'bleed').map((track) =>
+  h('span', { class: 'flowers' }, tracks.filter((track) => track !== 'rhythm' && track !== 'bleed').map((track) =>
     h('span', { data: { track } }, flower(track, IN_BLOOM), h('small', {}, CATALOG[track].name)))));
 
-const split = attempt(async (file, parts) => {
+const split = attempt(async (file, chosen) => {
   uploads.set(file.name, 0);
   try {
-    const added = await upload(file, parts, (amount) => { uploads.set(file.name, amount); showLibrary(); });
+    const added = await upload(file, chosen, (amount) => { uploads.set(file.name, amount); showLibrary(); });
     choose(added.id);
   } finally {
     uploads.delete(file.name);
@@ -386,7 +391,7 @@ $('position').oninput = (e) => player.seek(Number(e.target.value));
 $('add').onclick = () => ask();
 $('seed').onclick = () => $('files').click();
 $('files').onchange = (e) => { ask(e.target.files); e.target.value = ''; };
-$('parts').append(...stages.map(bed));
+$('parts').append(...parts.map(bed));
 $('parts').onchange = matchParts;
 $('all').onclick = () => {
   const everything = !allChosen();
@@ -396,8 +401,8 @@ $('all').onclick = () => {
 showChoice();
 $('ask').onclose = () => {
   if ($('ask').returnValue !== 'split') return;
-  const parts = [...$('parts').querySelectorAll(':checked')].map((box) => box.value);
-  toUpload.forEach((file) => split(file, parts));
+  const chosen = [...$('parts').querySelectorAll(':checked')].map((box) => box.value);
+  toUpload.forEach((file) => split(file, chosen));
 };
 addEventListener('hashchange', () => { choose(idInAddress()); showLibrary(); draw(); });
 addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });

@@ -96,7 +96,7 @@ class Song:
         self.save(tracks={k: every[k] for k in TRACKS if k in every})
 
     def pending(self) -> list:
-        return [s for s in STAGES if s.key in self.data["parts"] and not set(s.tracks) <= set(self.data["tracks"])]
+        return [s for s in STAGES if s.part in self.data["parts"] and not set(s.tracks) <= set(self.data["tracks"])]
 
     def request(self, parts: Iterable[str]) -> bool:
         """Leaves the song waiting if it lacks any of these parts. They add to the ones already requested."""

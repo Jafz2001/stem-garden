@@ -10,6 +10,7 @@
   --button: light-dark(#2d1035, #f0e6fa);
   --poppy: light-dark(#e23c2e, #ff6552);
   --saffron: light-dark(#dd8500, #ffb52e);
+  --lime: light-dark(#6f8a00, #c6e04a);
   --cobalt: light-dark(#2f4fe0, #7f9bff);
   --magenta: light-dark(#c01c78, #ff72b8);
   --white: light-dark(#fffdf7, #fffdf7);
@@ -17,6 +18,7 @@
 }
 [data-track] { --c: var(--saffron); }
 :is([data-track=vocals], [data-track=lead], [data-track=backing], [data-track=soprano], [data-track=alto], [data-track=tenor], [data-track=low]) { --c: var(--poppy); }
+:is([data-track=percussion], [data-track=congas], [data-track=tambourine], [data-track=bells], [data-track=triangle], [data-track=chimes], [data-track=clatter]) { --c: var(--lime); }
 [data-track=bass] { --c: var(--cobalt); }
 :is([data-track=guitar], [data-track=electric], [data-track=acoustic]) { --c: var(--magenta); }
 [data-track=piano] { --c: var(--white); }

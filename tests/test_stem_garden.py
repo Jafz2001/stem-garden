@@ -74,7 +74,7 @@ def test_progress_only_rises_and_reaches_the_end(tune):
 
 
 def test_a_part_brings_the_ones_it_comes_from():
-    assert with_needed(["drums"]) == ["vocals", "instruments", "percussion", "drums"]
+    assert with_needed(["drums"]) == ["vocals", "instruments", "drums"]
     assert with_needed(["backing"]) == ["vocals", "backing"]
     with pytest.raises(ValueError, match="unknown part: whistle"):
         with_needed(["whistle"])

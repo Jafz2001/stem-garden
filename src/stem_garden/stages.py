@@ -14,6 +14,7 @@ class Track:
 @dataclass(frozen=True)
 class Stage:
     key: str
+    part: str                 # what is asked for to get it: "instruments" takes two stages
     name: str
     model: str
     source: str | None        # track that gets split; None = the song
@@ -35,15 +36,15 @@ TRACKS = {t.key: t for t in (
     Track("tenor", "Tenor", "17 Backing - Tenor.wav", "backing"),
     Track("low", "Bass voice", "18 Backing - Bass voice.wav", "backing"),
     Track("instrumental", "Instrumental", "00 Instrumental.wav"),
-    Track("drums", "Drums", "02 Drums.wav", "instrumental"),
-    Track("kit", "Drum kit", "19 Drums - Kit.wav", "drums"),
-    Track("kick", "Kick", "07 Drums - Kick.wav", "kit"),
-    Track("snare", "Snare", "08 Drums - Snare.wav", "kit"),
-    Track("toms", "Toms", "09 Drums - Toms.wav", "kit"),
-    Track("hihat", "Hi-hat", "10 Drums - HiHat.wav", "kit"),
-    Track("ride", "Ride", "11 Drums - Ride.wav", "kit"),
-    Track("crash", "Crash", "12 Drums - Crash.wav", "kit"),
-    Track("percussion", "Percussion", "20 Drums - Percussion.wav", "drums"),
+    Track("rhythm", "Drums and percussion", "19 Drums and percussion.wav", "instrumental"),
+    Track("drums", "Drums", "02 Drums.wav", "rhythm"),
+    Track("kick", "Kick", "07 Drums - Kick.wav", "drums"),
+    Track("snare", "Snare", "08 Drums - Snare.wav", "drums"),
+    Track("toms", "Toms", "09 Drums - Toms.wav", "drums"),
+    Track("hihat", "Hi-hat", "10 Drums - HiHat.wav", "drums"),
+    Track("ride", "Ride", "11 Drums - Ride.wav", "drums"),
+    Track("crash", "Crash", "12 Drums - Crash.wav", "drums"),
+    Track("percussion", "Percussion", "20 Percussion.wav", "rhythm"),
     Track("congas", "Congas and bongos", "28 Percussion - Congas and bongos.wav", "percussion"),
     Track("tambourine", "Tambourine", "29 Percussion - Tambourine.wav", "percussion"),
     Track("bells", "Bells", "30 Percussion - Bells.wav", "percussion"),
@@ -65,26 +66,27 @@ TRACKS = {t.key: t for t in (
 )}
 
 STAGES = (
-    Stage("vocals", "Vocals", "bs_roformer_ft1_anvuew_sdr_12.55.ckpt", None,
+    Stage("vocals", "vocals", "Vocals", "bs_roformer_ft1_anvuew_sdr_12.55.ckpt", None,
           {"vocals": "vocals", "instrument": "instrumental"}, 58),
-    Stage("backing", "Backing", "bs_roformer_karaoke_anvuew.ckpt", "vocals",
+    Stage("backing", "backing", "Backing", "bs_roformer_karaoke_anvuew.ckpt", "vocals",
           {"vocals": "lead", "instrumental": "backing"}, 53),
-    Stage("choir", "Choir", "scnet_choir.ckpt", "backing",
+    Stage("choir", "choir", "Choir", "scnet_choir.ckpt", "backing",
           {"soprano": "soprano", "alto": "alto", "tenor": "tenor", "bass": "low"}, 37),
-    Stage("instruments", "Instruments", "BS-Roformer-SW.ckpt", "instrumental",
-          {"drums": "drums", "bass": "bass", "guitar": "guitar", "piano": "piano", "other": "other", "vocals": "bleed"}, 59),
-    Stage("guitars", "Guitars", "bs_roformer_mega_guitars.ckpt", "guitar",
+    Stage("instruments", "instruments", "Instruments", "BS-Roformer-SW.ckpt", "instrumental",
+          {"drums": "rhythm", "bass": "bass", "guitar": "guitar", "piano": "piano", "other": "other", "vocals": "bleed"}, 59),
+    Stage("rhythm", "instruments", "Drums and percussion", "bs_roformer_mega_percussion.ckpt", "rhythm",
+          {"percussion": "percussion"}, 64, rest="drums"),
+    Stage("guitars", "guitars", "Guitars", "bs_roformer_mega_guitars.ckpt", "guitar",
           {"electric-guitar": "electric", "acoustic-guitar": "acoustic"}, 50),
-    Stage("sounds", "Sounds", "bs_roformer_mega_sounds.ckpt", "other",
+    Stage("sounds", "sounds", "Sounds", "bs_roformer_mega_sounds.ckpt", "other",
           {"synth": "synth", "organ": "organ", "bowed_strings": "strings", "wind": "wind"}, 53, rest="rest"),
-    Stage("percussion", "Percussion", "bs_roformer_mega_percussion.ckpt", "drums", {"percussion": "percussion"}, 64, rest="kit"),
-    Stage("congas", "Congas and more", "bs_roformer_mega_congas.ckpt", "percussion",
+    Stage("drums", "drums", "Drum kit", "MDX23C-DrumSep-aufr33-jarredou.ckpt", "drums",
+          {"kick": "kick", "snare": "snare", "toms": "toms", "hh": "hihat", "ride": "ride", "crash": "crash"}, 34),
+    Stage("percussion", "percussion", "Percussion", "bs_roformer_mega_congas.ckpt", "percussion",
           {"congas": "congas", "tambourine": "tambourine", "bells": "bells", "triangle": "triangle", "wind-chimes": "chimes"},
           56, rest="clatter"),
-    Stage("drums", "Drum kit", "MDX23C-DrumSep-aufr33-jarredou.ckpt", "kit",
-          {"kick": "kick", "snare": "snare", "toms": "toms", "hh": "hihat", "ride": "ride", "crash": "crash"}, 34),
 )
-PARTS = tuple(s.key for s in STAGES)  # what can be asked for: the tracks of each stage
+PARTS = tuple(dict.fromkeys(s.part for s in STAGES))  # what can be asked for, in order
 
 
 def with_needed(parts: Iterable[str]) -> list[str]:
@@ -93,6 +95,6 @@ def with_needed(parts: Iterable[str]) -> list[str]:
     if unknown := needed - set(PARTS):
         raise ValueError(f"unknown part: {', '.join(sorted(unknown))}; there are: {', '.join(PARTS)}")
     for stage in reversed(STAGES):
-        if stage.key in needed:
-            needed.update(s.key for s in STAGES if stage.source in s.tracks)
+        if stage.part in needed:
+            needed.update(s.part for s in STAGES if stage.source in s.tracks)
     return [key for key in PARTS if key in needed]
