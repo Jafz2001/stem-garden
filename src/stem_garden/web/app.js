@@ -50,7 +50,7 @@ const attempt = (action) => (...args) => action(...args).catch(notify);
 
 // Which tracks are shown and which are heard
 
-const stagesOf = (s) => stages.filter((stage) => s.parts.includes(stage.part));
+const stagesOf = (s) => stages.filter(({ part, best }) => s.parts.includes(part) && (best ?? s.best) === s.best);
 const isDone = (s, { tracks }) => tracks.every((key) => key in s.tracks);
 const place = (s, key) => `${key} ${s.id}`;  // each song remembers what it has open
 const isOpen = (s, key) => opened.has(place(s, key));
@@ -340,16 +340,18 @@ function showChoice() {
   $('all').textContent = allChosen() ? 'Only the vocals' : 'Everything';
 }
 
+const buds = (tracks) => h('span', { class: 'flowers' }, tracks.map((track) =>
+  h('span', { data: { track } }, flower(track, IN_BLOOM), h('small', {}, CATALOG[track].name))));
+
 const bed = ({ key, source, tracks }) => h('label', {},
   h('input', { type: 'checkbox', name: 'parts', value: key, checked: true, disabled: !source }),  // the first is always needed
   h('strong', {}, OPTIONS[key][0]),
-  h('span', { class: 'flowers' }, tracks.filter((track) => !['rhythm', 'cymbals', 'unbowed', 'bleed'].includes(track)).map((track) =>
-    h('span', { data: { track } }, flower(track, IN_BLOOM), h('small', {}, CATALOG[track].name)))));
+  buds(tracks.filter((track) => !['rhythm', 'cymbals', 'unbowed', 'bleed'].includes(track))));
 
-const split = attempt(async (file, chosen) => {
+const split = attempt(async (file, options) => {
   uploads.set(file.name, 0);
   try {
-    const added = await upload(file, chosen, (amount) => { uploads.set(file.name, amount); showLibrary(); });
+    const added = await upload(file, options, (amount) => { uploads.set(file.name, amount); showLibrary(); });
     choose(added.id);
   } finally {
     uploads.delete(file.name);
@@ -392,6 +394,11 @@ $('add').onclick = () => ask();
 $('seed').onclick = () => $('files').click();
 $('files').onchange = (e) => { ask(e.target.files); e.target.value = ''; };
 $('parts').append(...parts.map(bed));
+$('quality').append(h('label', {},
+  h('input', { type: 'checkbox', id: 'best' }),
+  h('strong', {}, 'Best quality'),
+  h('small', {}, 'Cleaner vocals, drums and bass, in about twice the time. The first time it downloads 4 GB.'),
+  buds(['vocals', 'drums', 'bass'])));
 $('parts').onchange = matchParts;
 $('all').onclick = () => {
   const everything = !allChosen();
@@ -401,8 +408,9 @@ $('all').onclick = () => {
 showChoice();
 $('ask').onclose = () => {
   if ($('ask').returnValue !== 'split') return;
-  const chosen = [...$('parts').querySelectorAll(':checked')].map((box) => box.value);
-  toUpload.forEach((file) => split(file, chosen));
+  const options = { parts: [...$('parts').querySelectorAll(':checked')].map((box) => box.value) };
+  if ($('best').checked) options.best = true;
+  toUpload.forEach((file) => split(file, options));
 };
 addEventListener('hashchange', () => { choose(idInAddress()); showLibrary(); draw(); });
 addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });

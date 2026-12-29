@@ -53,6 +53,17 @@ Songs are separated one at a time; the rest wait their turn.
 | `percussion` | congas and bongos, tambourine, bells, triangle, wind chimes, other percussion | MVSep Mega 53 | no public score | MIT | 56 s | 1.6 GB |
 | `drums` | kick, snare, toms, hi-hat, ride, crash | [MDX23C DrumSep 5 stems](https://huggingface.co/bitnimble/stem_separation), jarredou; ride and crash, MDX23C DrumSep 6 stems, aufr33 and jarredou | [kick 16.66, snare 11.53, toms 12.32, hi-hat 4.05](https://mvsep.com/quality_checker/leaderboard/drumsep5) | not stated | 57 s | 0.9 GB |
 
+**Best quality** is a box to tick when adding a song (`--best` in the terminal). It takes the vocals, the drums and the bass from
+[Stem Fission Large](https://github.com/facebookresearch/stem-fission), by Meta, in its medium setting (MIT licence):
+
+| | Vocals | Instrumental | Bass | Drums with percussion | Everything, 6-minute song | VRAM |
+|---|---|---|---|---|---|---|
+| Normal | 11.5 | 17.8 | 14.6 | 14.1 | 10 min | 2.0 GB |
+| Best quality | 12.7 | 19.0 | 16.1 | 15.4 | @T min | @V GB |
+
+It is saved as another song, so both can be compared. Its models take 4 GB more, downloaded the first time it is used. Without a
+graphics card it takes hours.
+
 - **Sound:** every track is a stereo WAV at 44.1 kHz, 32-bit float. That is what the models work at: a song at 48 or 96 kHz is
   converted. All the tracks have the length of the song and start with it.
 - **Time and VRAM** are measured on an RTX 3060 with a 6-minute song. Everything together takes about 10 minutes.
@@ -72,7 +83,7 @@ Songs are separated one at a time; the rest wait their turn.
 |---|---|---|
 | Graphics card | none, but it is far slower | NVIDIA with 4 GB of VRAM or more |
 | Memory | 8 GB | 16 GB |
-| Free disk | 13 GB, plus 0.7 GB per minute of music with every track | |
+| Free disk | 13 GB, or 17 GB with the best quality, plus 0.7 GB per minute of music with every track | |
 | System | 64-bit Windows, macOS or Linux | |
 
 The minimum memory and the 4 GB card are estimates from what it uses at its peak: 4.8 GB of memory and 2 GB of VRAM. Without a
@@ -85,6 +96,7 @@ On Windows, use `stem-garden.bat` instead of `./stem-garden`.
 ```sh
 ./stem-garden split song.flac                    # everything
 ./stem-garden split song.flac --parts backing    # only some parts, separated by commas, and the ones they need
+./stem-garden split song.flac --best             # cleaner vocals, drums and bass, in about twice the time
 ./stem-garden list                               # songs and their state
 ./stem-garden show "song"                        # its tracks, with loudness and path
 ./stem-garden cancel "song"
@@ -109,6 +121,7 @@ ln -s "$PWD/skills/stem-garden" ~/.claude/skills/stem-garden
 | `songs.py` | The saved songs. Each one keeps its state in `song.json` |
 | `models.py` | The models that audio-separator does not have |
 | `choir.py`, `scnet/` | Splits the choir |
+| `best.py`, `fission/` | Splits in the best quality |
 | `audio.py` | Reads, converts and measures sound |
 | `system.py` | What differs between Windows, Mac and Linux |
 | `cli.py`, `server.py`, `web/` | The terminal and the page |
@@ -127,3 +140,5 @@ The code in this repository is under the [MIT](LICENSE) licence. The separation 
 The models are not included here and this code's licence does not cover them: see [what it separates](#what-it-separates) for
 their authors and licences. `scnet/` is the network of the choir model, copied from ZFTurbo's
 [Music-Source-Separation-Training](https://github.com/ZFTurbo/Music-Source-Separation-Training) (MIT).
+`fission/` is the network of the best quality, copied from Meta's
+[Stem Fission](https://github.com/facebookresearch/stem-fission) (MIT).

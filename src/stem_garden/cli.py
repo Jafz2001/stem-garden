@@ -57,7 +57,7 @@ def _show(song: songs.Song, as_json: bool) -> None:
 
 def split_songs(args) -> None:
     for path in args.songs:
-        song = songs.create(path)
+        song = songs.create(path, best=args.best)
         if song.request(args.parts):
             _split_and_report(song, args.json)
         elif song.active:
@@ -122,6 +122,8 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("songs", nargs="+", type=Path)
     c.add_argument("--parts", type=lambda text: with_needed(text.split(",")), default=PARTS,
                    help=f"what to get, separated by commas: {','.join(PARTS)} (default: everything)")
+    c.add_argument("--best", action="store_true",
+                   help="cleaner vocals, bass and drums; about twice as slow, and downloads 4 GB the first time")
     command("list", list_songs, "Saved songs and their state")
     command("show", show, "The tracks of a song").add_argument("song")
     command("cancel", cancel, "Stop a running split", ()).add_argument("song")

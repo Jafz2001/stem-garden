@@ -160,6 +160,9 @@ fieldset label:has(:disabled) { cursor: default; }
 fieldset label:has(:focus-visible) { outline: 3px solid var(--cobalt); outline-offset: 2px; }
 fieldset input { position: absolute; opacity: 0; pointer-events: none; }
 fieldset strong { font-size: 16px; }
+#quality { margin-top: 8px; flex: none; }
+#quality label { grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; }
+#quality .flowers { grid-area: 1 / 2 / span 2; }
 .flowers { display: flex; flex-wrap: wrap; gap: 4px 2px; }
 .flowers > span { width: 54px; display: grid; justify-items: center; gap: 2px; text-align: center; }
 .flowers .flower { width: 36px; height: 36px; }

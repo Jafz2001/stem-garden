@@ -57,7 +57,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def start(self):
         self._json({
-            "stages": [{"key": s.key, "part": s.part, "name": s.name, "source": s.source, "tracks": s.tracks} for s in STAGES],
+            "stages": [{"key": s.key, "part": s.part, "name": s.name, "source": s.source, "tracks": s.tracks, "best": s.best}
+                       for s in STAGES],
             "tracks": {k: {"name": t.name, "parent": t.parent} for k, t in TRACKS.items()},
             "sampleRate": audio.SAMPLE_RATE,
         })
@@ -78,7 +79,7 @@ class Handler(BaseHTTPRequestHandler):
                     missing -= len(chunk)
             if missing:
                 raise ValueError("the upload was cut off")
-            song = songs.create(uploaded, Path(name).stem)
+            song = songs.create(uploaded, Path(name).stem, "best" in self.query)
         self._request(song, parts)
 
     def resume(self, song):

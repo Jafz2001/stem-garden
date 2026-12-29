@@ -21,9 +21,9 @@ export const send = async (method, route, query) =>
 export const sound = async (route, query) => (await request(route, query)).arrayBuffer();
 
 // fetch does not tell how much has been uploaded; XMLHttpRequest does.
-export const upload = (file, parts, onProgress) => new Promise((resolve, reject) => {
+export const upload = (file, options, onProgress) => new Promise((resolve, reject) => {
   const post = new XMLHttpRequest();
-  post.open('POST', url(['songs'], { name: file.name, parts }));
+  post.open('POST', url(['songs'], { name: file.name, ...options }));
   post.setRequestHeader('X-Stem-Garden', '1');
   post.responseType = 'json';
   post.upload.onprogress = (e) => onProgress(e.loaded / e.total);

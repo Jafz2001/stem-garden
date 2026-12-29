@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from stem_garden import audio, cli, engine, models, server, songs, system
+from stem_garden import audio, best, cli, engine, models, server, songs, system
 from stem_garden.stages import PARTS, STAGES, TRACKS, with_needed
 
 system.ensure_ffmpeg()
@@ -47,21 +47,24 @@ def share_out(stage, source, folder, report):
     return files
 
 
-def split(tune, *parts):
-    song = songs.create(tune)
+def split(tune, *parts, best=False):
+    song = songs.create(tune, best=best)
     assert song.request(parts or PARTS)
     engine.split(song, splitter=share_out)
     return songs.find(song.id)
 
 
-def test_splits_everything_and_keeps_the_level(tune):
-    song = split(tune)
+@pytest.mark.parametrize("best", [False, True])
+def test_splits_everything_and_keeps_the_level(tune, best):
+    song = split(tune, best=best)
     assert song.data["state"] == "done"
     assert set(song.data["tracks"]) == set(TRACKS)
     original = audio.read(tune)
-    for stage in STAGES:
+    for stage in song.stages:
         source = audio.read(song.file(stage.source)) if stage.source else original
-        assert np.allclose(sum(audio.read(song.file(k)) for k in stage.tracks), source, atol=1e-4)
+        if stage.key == "beat":
+            continue  # the melody takes what it leaves
+        assert np.allclose(sum(audio.read(song.file(k)) for k in (*stage.tracks, *stage.without)), source, atol=1e-4)
     assert not song.original.exists() and not list(song.folder.glob(f"{songs.WORK}*"))
 
 
@@ -71,7 +74,7 @@ def test_progress_only_rises_and_reaches_the_end(tune):
     engine.split(song, seen.append, share_out)
     totals = [p["total"] for p in seen]
     assert totals == sorted(totals) and totals[-1] == 1
-    assert {p["stage"] for p in seen} == {s.key for s in STAGES}
+    assert {p["stage"] for p in seen} == {s.key for s in song.stages}
 
 
 def test_a_part_brings_the_ones_it_comes_from():
@@ -84,6 +87,22 @@ def test_a_part_brings_the_ones_it_comes_from():
 def test_every_instrument_of_a_cut_reaches_its_stage():
     for stage in STAGES:
         assert set(stage.outputs) <= set(models.CUTS.get(stage.model, stage.outputs))
+
+
+def test_the_same_song_can_be_had_in_both_qualities(tune):
+    normal, better = split(tune, "instruments"), split(tune, "instruments", best=True)
+    assert (normal.id, better.id) == ("Tune", "Tune - Best quality")
+    assert set(normal.data["tracks"]) == set(better.data["tracks"])
+    assert songs.create(tune, best=True).id == better.id
+
+
+@pytest.mark.parametrize("seconds", [1, 5, 21.3])
+def test_the_chunks_join_without_a_trace(seconds):
+    import torch
+    sound = torch.rand(2, int(seconds * audio.SAMPLE_RATE))
+    seen = []
+    halves = best.in_chunks(lambda chunk: torch.stack([chunk, chunk / 2]), sound, seen.append)
+    assert torch.allclose(halves, torch.stack([sound, sound / 2]), atol=1e-5) and seen[-1] == 1
 
 
 def test_the_download_counts_every_missing_model_once(tmp_path, monkeypatch):

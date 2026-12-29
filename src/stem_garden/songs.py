@@ -22,6 +22,7 @@ OUTPUT = Path(os.environ.get("STEM_GARDEN_OUTPUT", ROOT / "output"))
 RECORD = "song.json"
 WORK = ".work-"    # prefix of each stage's temporary folder
 MAX_NAME = 100     # characters: Windows rejects paths over 260
+BEST = " - Best quality"  # what sets it apart from the same song in the normal one
 ACTIVE = ("waiting", "splitting")
 STARTUP = 30       # seconds the process of a waiting song may take to start
 PATIENCE = 15      # seconds to wait for a cancelled process to stop
@@ -33,7 +34,7 @@ class Song:
         self._load()
 
     def _load(self) -> None:
-        self.data = json.loads(system.insist((self.folder / RECORD).read_bytes))
+        self.data = {"best": False} | json.loads(system.insist((self.folder / RECORD).read_bytes))  # the first ones lack it
         if self.active and not self.process() and time.time() - self.data["requested"] > STARTUP:
             self.data.update(state="error", error="the process closed before finishing", progress=None)
 
@@ -95,8 +96,13 @@ class Song:
         every = self.data["tracks"] | measures
         self.save(tracks={k: every[k] for k in TRACKS if k in every})
 
+    @property
+    def stages(self) -> list:
+        """The ones that split it in its quality."""
+        return [s for s in STAGES if s.part in self.data["parts"] and s.best in (None, self.data["best"])]
+
     def pending(self) -> list:
-        return [s for s in STAGES if s.part in self.data["parts"] and not set(s.tracks) <= set(self.data["tracks"])]
+        return [s for s in self.stages if not set(s.tracks) <= set(self.data["tracks"])]
 
     def request(self, parts: Iterable[str]) -> bool:
         """Leaves the song waiting if it lacks any of these parts. They add to the ones already requested."""
@@ -140,13 +146,14 @@ def _write(folder: Path, data: dict) -> None:
     system.insist(temporary.replace, folder / RECORD)
 
 
-def create(source: Path, name: str | None = None) -> Song:
-    """Registers a song. If the same file was already there, returns the existing one."""
+def create(source: Path, name: str | None = None, best: bool = False) -> Song:
+    """Registers a song. If the same file was already there in the same quality, returns the existing one."""
     source = Path(source)
     if not source.is_file():
         raise ValueError(f"there is no file {source}")
-    fingerprint = hashlib.sha1(source.read_bytes()).hexdigest()
+    fingerprint = hashlib.sha1(source.read_bytes()).hexdigest() + BEST * best
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", name or source.stem)[:MAX_NAME].strip(" .") or "Song"
+    name += BEST * best
     folder, copy = OUTPUT / name, 1
     while folder.exists():
         if (folder / RECORD).exists() and (song := Song(folder)).data["fingerprint"] == fingerprint:
@@ -160,8 +167,8 @@ def create(source: Path, name: str | None = None) -> Song:
         sound = audio.read(original)
         _write(folder, {
             "name": name, "duration": round(len(sound) / audio.SAMPLE_RATE, 2), "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "fingerprint": fingerprint, "parts": [], "state": "new", "error": None, "progress": None, "requested": 0,
-            "shape": audio.measure(sound)["shape"], "tracks": {},
+            "fingerprint": fingerprint, "best": best, "parts": [], "state": "new", "error": None, "progress": None,
+            "requested": 0, "shape": audio.measure(sound)["shape"], "tracks": {},
         })
     except BaseException:
         system.insist(shutil.rmtree, folder)

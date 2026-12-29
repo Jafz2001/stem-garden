@@ -21,6 +21,8 @@ class Stage:
     outputs: dict[str, str]   # name the model gives it -> track key
     seconds: int              # what it took with a 6-minute song on an RTX 3060
     rest: str | None = None   # track for what the model leaves out of the source
+    without: tuple[str, ...] = ()  # tracks taken out of the source before splitting it
+    best: bool | None = None  # only for songs in the best quality, or only for the others; None = for all
 
     @property
     def tracks(self) -> tuple[str, ...]:
@@ -69,13 +71,20 @@ TRACKS = {t.key: t for t in (
 
 STAGES = (
     Stage("vocals", "vocals", "Vocals", "bs_roformer_ft1_anvuew_sdr_12.55.ckpt", None,
-          {"vocals": "vocals", "instrument": "instrumental"}, 58),
+          {"vocals": "vocals", "instrument": "instrumental"}, 58, best=False),
+    Stage("best_vocals", "vocals", "Vocals", "stem-fission-vocals", None,
+          {"vocals": "vocals"}, 190, rest="instrumental", best=True),
     Stage("backing", "backing", "Backing", "bs_roformer_karaoke_anvuew.ckpt", "vocals",
           {"vocals": "lead", "instrumental": "backing"}, 53),
     Stage("choir", "choir", "Choir", "scnet_choir.ckpt", "backing",
           {"soprano": "soprano", "alto": "alto", "tenor": "tenor", "bass": "low"}, 37),
     Stage("instruments", "instruments", "Instruments", "BS-Roformer-SW.ckpt", "instrumental",
-          {"drums": "rhythm", "bass": "bass", "guitar": "guitar", "piano": "piano", "other": "other", "vocals": "bleed"}, 59),
+          {"drums": "rhythm", "bass": "bass", "guitar": "guitar", "piano": "piano", "other": "other", "vocals": "bleed"}, 59,
+          best=False),
+    Stage("beat", "instruments", "Drums and bass", "stem-fission-beat", "instrumental",
+          {"drums": "rhythm", "bass": "bass"}, 360, best=True),
+    Stage("melody", "instruments", "Guitar and piano", "BS-Roformer-SW.ckpt", "instrumental",
+          {"guitar": "guitar", "piano": "piano", "vocals": "bleed"}, 59, rest="other", without=("rhythm", "bass"), best=True),
     Stage("rhythm", "instruments", "Drums and percussion", "bs_roformer_mega_percussion.ckpt", "rhythm",
           {"percussion": "percussion"}, 64, rest="drums"),
     Stage("guitars", "guitars", "Guitars", "bs_roformer_mega_guitars.ckpt", "guitar",

@@ -9,6 +9,7 @@ _CHOIR = f"{_HUB}/rbustos89/scnetmskedchoir/resolve/684c8d2a1fc8348988424e5be9d2
 _GILLIAAN = f"{_HUB}/gilliaan/Stem-Separation-Models/resolve/62fe7d8e363e7285d1d24aaaab87351ebc566bae"
 _STRINGS = f"{_GILLIAAN}/BowedStrings/BandSplitRoformer"
 _KIT = f"{_HUB}/bitnimble/stem_separation/resolve/5b9ca857a4da576df5a75b651bc10b418904a511"  # a mirror: the author's link is gone
+_FISSION = f"{_HUB}/facebook/stem-fission/resolve/ae009a93ae9a4eeecc05568b55ce9f13056ca335/stem-fission-v1-Large"
 _MEGA = "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems"
 
 FILES = {  # name: (address, SHA-256)
@@ -28,6 +29,10 @@ FILES = {  # name: (address, SHA-256)
                                        "1f8e636fb674b88a52c8399fde9a4ebe2b72b065ca07eed4e03ab1c9f0bfb2e0"),
     "MDX23C-DrumSep-5-jarredou.yaml": (f"{_KIT}/config_drumsep_5stems_mdx23c.yaml",
                                        "d2962f43d6682e8ea84e77fb50a2680e4641ba1749ee95f8ea6e96bba3278944"),
+    "fission_encoder.pt": (f"{_FISSION}-encoder-8045edcd.pt", "8045edcdb23bb2c459b9a8ffc6d4654a3938d0bc255d7e64f1b551ba56318269"),
+    "fission_vocals.pt": (f"{_FISSION}-vocals-9b7b98a7.pt", "9b7b98a72ad7f755ece33f4487fbeaedb1675a5706ea5548097a0d4332ce6331"),
+    "fission_drums.pt": (f"{_FISSION}-drums-d6cba0a7.pt", "d6cba0a7d0a549e09a0ade99a0e9678b76b4d3e05b6840b868324fe23a35fac2"),
+    "fission_bass.pt": (f"{_FISSION}-bass-ebeedc44.pt", "ebeedc44bbda1b64a4640c20b218326ae4bb34ce2ac99e070b604f1d72b54f5d"),
     "mega_53.ckpt": (f"{_MEGA}_v1.ckpt", "c62820893bbf86d4e734f966bd142d9157cfc8bb8e79e9d8f9ea553f3ff3519f"),
     "mega_53.yaml": (f"{_MEGA}.yaml", "7e198062a251587088adb91215a4f44ab59e67bd62fcc805cf54d6e7dfc51103"),
 }
@@ -35,6 +40,10 @@ SIZES = {  # megabytes to download
     "bs_roformer_ft1_anvuew_sdr_12.55.ckpt": 204, "bs_roformer_karaoke_anvuew.ckpt": 204, "scnet_choir.ckpt": 43,
     "BS-Roformer-SW.ckpt": 699, "mega_53.ckpt": 1368, "MDX23C-DrumSep-aufr33-jarredou.ckpt": 438,
     "MDX23C-DrumSep-5-jarredou.ckpt": 438, "bs_roformer_strings_gilliaan_v2.ckpt": 303,
+}
+FISSION = {  # Stem Fission has a separator per stem; `fission_encoder.pt` serves them all
+    "stem-fission-vocals": {"vocals": "fission_vocals.pt"},
+    "stem-fission-beat": {"drums": "fission_drums.pt", "bass": "fission_bass.pt"},
 }
 # The 53-instrument model needs 16 GB of graphics memory whole. Each of these keeps only a few instruments, and fits in 2.
 CUTS = {
@@ -80,6 +89,9 @@ def prepare(model: str, folder: Path, download: Callable[[str], None]) -> bool:
             download("mega_53.ckpt")
             download("mega_53.yaml")
             _cut(folder)
+    elif model in FISSION:
+        for name in ("fission_encoder.pt", *FISSION[model].values()):
+            download(name)
     else:
         return False
     return True

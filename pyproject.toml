@@ -11,7 +11,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 # The [cpu] variant only concerns onnxruntime: these models run on torch, which does use the graphics card.
 # numpy 2.6 removed row_stack, which numba (used by audio-separator) still needs in 0.68.
-dependencies = ["audio-separator[cpu]==0.49.1", "audioread", "imageio-ffmpeg", "numpy<2.6", "soundfile>=0.12"]
+dependencies = ["audio-separator[cpu]==0.49.1", "audioread", "imageio-ffmpeg", "numpy<2.6", "soundfile>=0.12", "torchaudio"]
 
 [project.optional-dependencies]
 tests = ["pytest", "ruff"]
@@ -23,7 +23,7 @@ stem-garden = "stem_garden.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-stem_garden = ["web/*", "scnet/LICENSE"]
+stem_garden = ["web/*", "scnet/LICENSE", "fission/LICENSE*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -32,7 +32,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 130
 src = ["src"]
-extend-exclude = ["src/stem_garden/scnet"]  # copied unchanged
+extend-exclude = ["src/stem_garden/scnet", "src/stem_garden/fission"]  # copied unchanged
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]

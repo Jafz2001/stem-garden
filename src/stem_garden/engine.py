@@ -6,7 +6,7 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 
-from stem_garden import audio, choir, models, system
+from stem_garden import audio, best, choir, models, system
 from stem_garden.songs import MODELS, OUTPUT, WORK, Song
 from stem_garden.stages import STAGES, TRACKS, Stage
 
@@ -93,10 +93,11 @@ def _time_left(started: float, fraction: float) -> int | None:
 
 
 def download_models(on_progress: Callable[[float, int, int | None], None]) -> None:
-    """Downloads and verifies the missing models, so that splitting no longer needs the internet.
+    """Downloads and verifies the missing models, so that splitting no longer needs the internet. The ones for the best
+    quality, as big as the rest together, wait until it is asked for.
     Reports the megabytes done, those in total and the seconds left."""
     with _turn():
-        wanted = dict.fromkeys(stage.model for stage in STAGES)
+        wanted = dict.fromkeys(stage.model for stage in STAGES if not stage.best)
         sizes = models.missing(wanted, MODELS)
         total, finished, started = sum(sizes.values()), 0, time.monotonic()
         for model in wanted:
@@ -113,9 +114,15 @@ def download_models(on_progress: Callable[[float, int, int | None], None]) -> No
 def split_with_model(stage: Stage, source: Path, folder: Path, report: Report) -> dict[str, Path]:
     report("loading", 0)
     separator = _open_separator(folder, report, stage.model)
-    if stage.key == "choir":
+    if stage.key == "choir" or stage.model in models.FISSION:
         separator.download_model_files(stage.model)
-        return choir.split(MODELS / stage.model, source, folder, lambda fraction: report("splitting", fraction))
+
+        def split_so_far(fraction):
+            report("splitting", fraction)
+        if stage.key == "choir":
+            return choir.split(MODELS / stage.model, source, folder, split_so_far)
+        separators = {stem: MODELS / weights for stem, weights in models.FISSION[stage.model].items()}
+        return best.split(MODELS / "fission_encoder.pt", separators, source, folder, split_so_far)
     separator.load_model(stage.model)
     # The files are named "<source>_(<stem>)_<model>.wav"
     files = [folder / Path(name).name for name in separator.separate(str(source))]
@@ -154,6 +161,8 @@ def _run_stage(song: Song, stage: Stage, splitter: Splitter, progress: Progress)
     with tempfile.TemporaryDirectory(dir=song.folder, prefix=WORK) as temporary:
         source = Path(temporary) / "source.wav"
         audio.convert(song.file(stage.source) if stage.source else song.original, source, HEADROOM)
+        if stage.without:
+            audio.write(source, audio.read(source) - HEADROOM * sum(audio.read(song.file(key)) for key in stage.without))
         obtained = splitter(stage, source, Path(temporary), progress)
         if missing := set(stage.outputs) - set(obtained):
             raise RuntimeError(f"the model {stage.model} did not return: {', '.join(sorted(missing))}")

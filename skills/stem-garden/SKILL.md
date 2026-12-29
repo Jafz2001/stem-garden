@@ -29,6 +29,9 @@ run installs everything and downloads the models, which can take several minutes
    Join several with commas (`backing,guitars`). Each one brings the ones it needs. Without `--parts` it does everything, which
    takes several times longer than `vocals`.
 
+   `--best` gives cleaner vocals, drums and bass, but takes about twice as long and downloads 4 GB the first time. Use it only when
+   asked for the best quality. The result is another song, "<name> - Best quality".
+
 2. **Follow the progress** with the last line: `total` goes from 0 to 1 and `remaining` is seconds left. Standard error only
    carries library warnings.
 3. **Use the paths** in the last line: `{"event": "done", "tracks": {"vocals": {"file": "…", "level": -29.2}}}`. They are
