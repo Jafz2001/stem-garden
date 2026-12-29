@@ -39,7 +39,7 @@ folder.
 
 Songs are separated one at a time; the rest wait their turn.
 
-![Choosing what to separate: each part opens or closes its flowers](docs/what-should-bloom.png)
+![Choosing what to separate: each part opens or closes its flowers](docs/best-quality.png)
 
 ## What it separates
 
