@@ -162,7 +162,11 @@ function draw() {
     status(s) || '', hasTracks ? garden(s) : '');
   observer.disconnect();
   if (hasTracks) observer.observe($('plant'));
-  player.load(s, Object.keys(s.tracks).filter((key) => key !== 'instrumental' || !s.tracks.drums));
+  if (solo && !rowOf(solo)) {  // the instrumental gives up its row to the instruments
+    player.pause();
+    solo = null;
+  }
+  player.load(s, sounding(s).map((track) => track.key));
   showWhatIsHeard(s);
   if (isActive(s)) showProgress(s);
 }
@@ -232,6 +236,7 @@ function move() {
   const second = player.position, sound = document.querySelector('.track .sound');
   $('time').textContent = clock(second);
   $('position').value = second;
+  $('play').classList.toggle('loading', player.loading);
   playhead.hidden = !second;
   playhead.style.left = `${sound.offsetLeft + sound.clientWidth * second / s.duration}px`;
   for (const node of document.querySelectorAll('.track:not(.muted)')) {

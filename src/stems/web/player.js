@@ -1,14 +1,19 @@
-// Plays every track at once. It asks for them in chunks and schedules them on the same audio clock,
-// so they never drift and the whole song does not have to fit in memory.
+// Plays every track at once on a single audio clock, so they never drift. The sound arrives in chunks, well ahead of time;
+// if what is being heard has not arrived yet, the clock waits for it instead of running on in silence.
 import { sound } from './api.js';
 
-const CHUNK = 5;      // seconds per chunk
-const AHEAD = 2.5;    // how long before one ends the next is requested
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const CHUNK = 5;         // seconds per chunk
+const AHEAD = 20;        // seconds kept ready
+const TO_START = 2;      // seconds that must be ready before sounding
+const TO_CONTINUE = .2;  // with less than this left, it waits
+const DOWNLOADS = 5;     // at once: browsers allow six, and the page needs one
 
 export class Player {
-  #context; #outputs = new Map(); #sources = new Set(); #song; #sampleRate;
-  #start = 0; #mark = 0; #run = 0; #samples = new Float32Array(1024);
+  #context; #song; #sampleRate; #timer;
+  #tracks = new Map();  // key -> { gain, meter, chunks }; chunks: index -> AudioBuffer, or a ticket while it downloads
+  #heard = []; #sources = new Set(); #downloads = 0; #samples = new Float32Array(1024);
+  #mark = 0;            // where it stopped, in seconds of the song
+  #start = null;        // when second 0 falls on the audio clock; null while nothing sounds
   playing = false;
 
   constructor(sampleRate, { onChange, onError }) {
@@ -17,109 +22,163 @@ export class Player {
     this.onError = onError;
   }
 
+  /** It should be playing, but the sound has not arrived yet. */
+  get loading() { return this.playing && this.#start === null; }
+
   get position() {
-    if (!this.playing) return this.#mark;
+    if (this.#start === null) return this.#mark;
     return Math.min(this.#song.duration, Math.max(this.#mark, this.#context.currentTime - this.#start));
   }
 
-  /** `keys` are the tracks to load; `hear` decides which ones are heard. */
+  /** `keys` are the tracks to have ready; `hear` decides which ones are heard. The ones already there keep sounding. */
   load(song, keys) {
-    if (this.#song?.id !== song.id) { this.pause(); this.#mark = 0; }
-    const resume = this.playing;
-    if (resume) this.pause();
+    if (this.#song?.id !== song.id) {
+      this.pause();
+      this.#mark = 0;
+      this.#keep([]);
+    }
     this.#song = song;
     this.#context ??= new AudioContext({ sampleRate: this.#sampleRate });
-    this.#outputs.forEach(({ node, meter }) => { node.disconnect(); meter.disconnect(); });
-    this.#outputs = new Map(keys.map((key) => {
-      const node = this.#context.createGain(), meter = this.#context.createAnalyser();
-      meter.fftSize = 1024;
-      node.connect(meter).connect(this.#context.destination);
-      return [key, { node, meter }];
-    }));
-    if (resume) this.play();
+    this.#keep(keys);
+    for (const key of keys) if (!this.#tracks.has(key)) this.#tracks.set(key, this.#newTrack());
+  }
+
+  #keep(keys) {
+    for (const [key, { gain, meter }] of this.#tracks) {
+      if (keys.includes(key)) continue;
+      gain.disconnect();
+      meter.disconnect();
+      this.#tracks.delete(key);
+    }
+  }
+
+  #newTrack() {
+    const gain = this.#context.createGain(), meter = this.#context.createAnalyser();
+    gain.gain.value = 0;
+    meter.fftSize = this.#samples.length;
+    gain.connect(meter).connect(this.#context.destination);
+    return { gain, meter, chunks: new Map() };
   }
 
   /** Leaves only these tracks sounding, with a soft step so that it does not click. */
   hear(keys) {
-    for (const [key, { node }] of this.#outputs) {
-      node.gain.setTargetAtTime(keys.includes(key) ? 1 : 0, this.#context.currentTime, .015);
+    this.#heard = keys;
+    for (const [key, { gain }] of this.#tracks) {
+      gain.gain.setTargetAtTime(keys.includes(key) ? 1 : 0, this.#context.currentTime, .015);
     }
+    this.#tick();
   }
 
   /** How loud a track is right now, 0 to 1. */
   level(key) {
-    const output = this.#outputs.get(key);
-    if (!output || !this.playing) return 0;
-    output.meter.getFloatTimeDomainData(this.#samples);
+    const track = this.#tracks.get(key);
+    if (!track || this.#start === null) return 0;
+    track.meter.getFloatTimeDomainData(this.#samples);
     const power = this.#samples.reduce((sum, v) => sum + v * v, 0) / this.#samples.length;
     return Math.min(1, 1.6 * power ** .25);  // square root of the RMS: closer to how the ear judges it
   }
 
-  async play() {
-    if (this.playing || !this.#outputs.size) return;
+  play() {
+    if (this.playing || !this.#tracks.size) return;
     if (this.#mark >= this.#song.duration - .1) this.#mark = 0;
     this.playing = true;
-    this.#start = Infinity;  // nothing sounds yet: the position stays at the mark
+    this.#context.resume();
+    this.#timer = setInterval(() => this.#tick(), 100);
+    this.#tick();
     this.onChange();
-    const run = ++this.#run;
-    try {
-      await this.#context.resume();
-      await this.#schedule(run);
-    } catch (error) {
-      if (run === this.#run) { this.pause(); this.onError(error); }
-    }
-  }
-
-  async #schedule(run) {
-    const count = CHUNK * this.#sampleRate, end = this.#song.duration;
-    for (let second = this.#mark; second < end; second += CHUNK) {
-      const start = Math.round(second * this.#sampleRate);
-      const chunks = await Promise.all([...this.#outputs.keys()].map(async (key) =>
-        [key, new Int16Array(await sound(['songs', this.#song.id, 'sound', key], { start, count }))]));
-      if (run !== this.#run) return;
-      const now = this.#context.currentTime + .05;
-      if (this.#start + second < now || this.#start === Infinity) this.#start = now - second;
-      for (const [key, samples] of chunks) if (samples.length) this.#scheduleChunk(key, samples, this.#start + second);
-      while (this.position < second + CHUNK - AHEAD && this.position < end) {
-        await wait(100);
-        if (run !== this.#run) return;
-      }
-    }
-    while (this.position < end) {
-      await wait(50);
-      if (run !== this.#run) return;
-    }
-    this.pause();
-  }
-
-  #scheduleChunk(key, samples, when) {
-    const buffer = this.#context.createBuffer(2, samples.length / 2, this.#sampleRate);
-    for (const channel of [0, 1]) {
-      const data = buffer.getChannelData(channel);
-      for (let i = 0; i < data.length; i++) data[i] = samples[2 * i + channel] / 32768;
-    }
-    const source = this.#context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(this.#outputs.get(key).node);
-    source.onended = () => this.#sources.delete(source);
-    this.#sources.add(source);
-    source.start(when);
   }
 
   pause() {
     if (!this.playing) return;
-    this.#mark = this.position;
+    this.#hold();
     this.playing = false;
-    this.#run++;
-    this.#sources.forEach((source) => source.stop());
-    this.#sources.clear();
+    clearInterval(this.#timer);
     this.onChange();
   }
 
   seek(second) {
-    const resume = this.playing;
-    this.pause();
+    this.#hold();
     this.#mark = Math.min(this.#song.duration, Math.max(0, second));
-    if (resume) this.play(); else this.onChange();
+    this.#tick();
+    this.onChange();
+  }
+
+  #tick() {
+    if (!this.playing) return;
+    if (this.position >= this.#song.duration) return this.pause();
+    if (this.#start === null) {
+      if (this.#isReady(TO_START)) this.#begin();
+    } else if (!this.#isReady(TO_CONTINUE)) this.#hold();
+    this.#download();
+  }
+
+  /** The chunks that cover the next `seconds`, from the current position. */
+  #chunksFor(seconds) {
+    const first = Math.floor(this.position / CHUNK);
+    const last = Math.floor(Math.min(this.position + seconds, this.#song.duration - .001) / CHUNK);
+    return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  }
+
+  #isReady(seconds) {
+    const chunks = this.#chunksFor(seconds);
+    return this.#heard.every((key) => chunks.every((i) => this.#tracks.get(key)?.chunks.get(i) instanceof AudioBuffer));
+  }
+
+  #begin() {
+    // On an exact sample, so that each chunk joins the next without a gap.
+    this.#start = Math.round((this.#context.currentTime + .05 - this.#mark) * this.#sampleRate) / this.#sampleRate;
+    for (const track of this.#tracks.values()) {
+      for (const [i, chunk] of track.chunks) if (chunk instanceof AudioBuffer) this.#schedule(track, i, chunk);
+    }
+  }
+
+  #hold() {
+    this.#mark = this.position;
+    this.#start = null;
+    this.#sources.forEach((source) => source.stop());
+    this.#sources.clear();
+  }
+
+  #schedule(track, i, buffer) {
+    const offset = Math.max(0, this.position - i * CHUNK);
+    if (offset >= buffer.duration) return;
+    const source = this.#context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(track.gain);
+    source.onended = () => this.#sources.delete(source);
+    this.#sources.add(source);
+    source.start(this.#start + i * CHUNK + offset, offset);
+  }
+
+  /** Asks for the nearest missing chunks and forgets the ones left behind. What is heard goes one chunk ahead of the rest. */
+  #download() {
+    const chunks = this.#chunksFor(AHEAD), missing = [];
+    for (const [key, track] of this.#tracks) {
+      for (const i of track.chunks.keys()) if (!chunks.includes(i)) track.chunks.delete(i);
+      for (const i of chunks) if (!track.chunks.has(i)) missing.push({ key, track, i, turn: this.#heard.includes(key) ? i : i + 1 });
+    }
+    missing.sort((a, b) => a.turn - b.turn);
+    missing.slice(0, DOWNLOADS - this.#downloads).forEach((chunk) => this.#fetch(chunk));
+  }
+
+  async #fetch({ key, track, i }) {
+    const ticket = {}, count = CHUNK * this.#sampleRate;
+    track.chunks.set(i, ticket);
+    this.#downloads++;
+    try {
+      const buffer = await this.#context.decodeAudioData(
+        await sound(['songs', this.#song.id, 'sound', key], { start: i * count, count }));
+      if (track.chunks.get(i) !== ticket) return;  // no longer needed
+      track.chunks.set(i, buffer);
+      if (this.#start !== null) this.#schedule(track, i, buffer);
+    } catch (error) {
+      if (track.chunks.get(i) !== ticket) return;
+      track.chunks.delete(i);
+      this.pause();
+      this.onError(error);
+    } finally {
+      this.#downloads--;
+      this.#tick();
+    }
   }
 }

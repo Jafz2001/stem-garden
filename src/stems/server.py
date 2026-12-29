@@ -104,10 +104,10 @@ class Handler(BaseHTTPRequestHandler):
         self._json({})
 
     def sound(self, song, track):
-        """A chunk of a track as 16-bit PCM, so that the page plays them all at once without drifting."""
+        """A chunk of a track as FLAC: the page joins them without gaps, and it takes less to send than WAV."""
         start, count = (max(0, int(self.query[k])) for k in ("start", "count"))
         chunk = audio.read(song.file(track), start, min(count, LONGEST_CHUNK))
-        self._bytes(audio.pcm16(chunk), "application/octet-stream")
+        self._bytes(audio.flac(chunk), "audio/flac")
 
     def folder(self, song):
         """Shows the song's folder in this computer's file browser."""

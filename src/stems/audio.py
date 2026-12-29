@@ -1,4 +1,5 @@
 """Read, convert and measure audio."""
+import io
 import subprocess
 from pathlib import Path
 
@@ -51,5 +52,7 @@ def measure(audio: np.ndarray) -> dict:
     return {"level": round(decibels(rms(audio)), 1), "shape": bars.tobytes().hex()}
 
 
-def pcm16(audio: np.ndarray) -> bytes:
-    return (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
+def flac(audio: np.ndarray) -> bytes:
+    packed = io.BytesIO()
+    sf.write(packed, np.clip(audio, -1, 1), SAMPLE_RATE, "PCM_16", format="FLAC")
+    return packed.getvalue()

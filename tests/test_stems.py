@@ -1,5 +1,6 @@
 """The whole journey with a fake splitter: it needs neither models nor a graphics card."""
 import http.client
+import io
 import json
 import os
 import subprocess
@@ -210,7 +211,8 @@ def test_the_web_from_start_to_finish(web, tune):
     assert status == 200 and json.loads(body)["id"] == "Canción ñ"
     route = f"/api/songs/{quote('Canción ñ')}"
     assert json.loads(web("GET", "/api/songs")[1])[0]["state"] == "done"
-    assert len(web("GET", f"{route}/sound/vocals?start=10&count=100")[1]) == 100 * 2 * 2
+    chunk, _ = sf.read(io.BytesIO(web("GET", f"{route}/sound/vocals?start=10&count=5000")[1]))
+    assert np.allclose(chunk, audio.read(songs.find("Canción ñ").file("vocals"), 10, 5000), atol=1e-4)
     assert web("GET", "/")[0] == 200 and "javascript" in web("GET", "/app.js")[2]
     assert web("DELETE", route)[0] == 200
     assert json.loads(web("GET", "/api/songs")[1]) == []
