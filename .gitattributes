@@ -1,0 +1,4 @@
+# Cada lanzador necesita los saltos de línea de su sistema, se clone donde se clone.
+stems text eol=lf
+*.command text eol=lf
+*.bat text eol=crlf

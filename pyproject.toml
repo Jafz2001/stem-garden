@@ -10,7 +10,7 @@ requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 # La variante [cpu] es solo de onnxruntime: estos modelos corren en torch, que sí usa la gráfica.
-dependencies = ["audio-separator[cpu]==0.49.1", "audioread", "numpy", "soundfile>=0.12"]
+dependencies = ["audio-separator[cpu]==0.49.1", "audioread", "imageio-ffmpeg", "numpy", "soundfile>=0.12"]
 
 [project.optional-dependencies]
 pruebas = ["pytest", "ruff"]

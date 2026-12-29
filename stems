@@ -1,19 +1,19 @@
 #!/bin/sh
-# Lanzador para Mac y Linux: instala lo que falta la primera vez y pasa la orden. Sin orden, abre la interfaz.
+# Lanzador para Mac, Linux y Git Bash: instala lo que falta la primera vez y pasa la orden. Sin orden, abre la interfaz.
 set -e
 RAIZ="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 VENV="$RAIZ/.venv"
-if [ ! -f "$VENV/listo" ] || [ "$RAIZ/pyproject.toml" -nt "$VENV/listo" ]; then
-  command -v ffmpeg >/dev/null || { echo "Falta ffmpeg. En Mac: brew install ffmpeg. En Linux: sudo apt install ffmpeg" >&2; exit 1; }
-  echo "Preparando Stems, solo la primera vez (baja unos 3 GB)…" >&2
-  if [ ! -x "$VENV/bin/python" ]; then
-    for PY in python3.12 python3.11 python3.13 python3.10 ""; do command -v "$PY" >/dev/null && break; done
-    if [ -n "$PY" ]; then "$PY" -m venv "$VENV"
-    elif command -v uv >/dev/null; then uv venv -q --python 3.12 "$VENV"
-    else echo "Falta Python entre 3.10 y 3.13: https://www.python.org/downloads/" >&2; exit 1; fi
+case "$(uname -s)" in MINGW*|MSYS*) PY="$VENV/Scripts/python.exe" ;; *) PY="$VENV/bin/python" ;; esac
+if ! cmp -s "$RAIZ/pyproject.toml" "$VENV/listo"; then
+  echo "Preparando Stems, solo la primera vez. Baja entre 3 y 5 GB…" >&2
+  UV="$(command -v uv || echo "$RAIZ/.uv/uv")"
+  if [ ! -x "$UV" ]; then
+    INSTALADOR=https://astral.sh/uv/install.sh
+    { curl -LsSf $INSTALADOR || wget -qO- $INSTALADOR; } | UV_UNMANAGED_INSTALL="$RAIZ/.uv" sh >&2
   fi
-  if "$VENV/bin/python" -m pip --version >/dev/null 2>&1; then "$VENV/bin/python" -m pip install -q --disable-pip-version-check -e "$RAIZ" >&2
-  else uv pip install -q --python "$VENV/bin/python" -e "$RAIZ" >&2; fi
-  touch "$VENV/listo"
+  [ -x "$PY" ] || "$UV" venv -q --python 3.12 "$VENV"
+  "$UV" pip install --python "$PY" --torch-backend auto -e "$RAIZ" >&2
+  cp "$RAIZ/pyproject.toml" "$VENV/listo"
+  "$PY" -m stems modelos || echo "Los modelos que faltan se bajan al usarlos." >&2
 fi
-exec "$VENV/bin/python" -m stems "$@"
+exec "$PY" -m stems "$@"

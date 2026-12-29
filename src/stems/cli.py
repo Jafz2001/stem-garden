@@ -5,7 +5,7 @@ import signal
 import sys
 from pathlib import Path
 
-from stems import canciones, motor
+from stems import canciones, motor, sistema
 from stems.etapas import PROFUNDIDADES
 
 ANCHO = 28
@@ -17,10 +17,13 @@ def _linea(datos: dict) -> None:
 
 
 def _barra(avance: dict) -> None:
-    lleno = round(ANCHO * avance["total"])
     detalle = FASES[avance["fase"]] or (f"quedan {_reloj(avance['restante'])}" if avance["restante"] is not None else "")
-    texto = f"{'█' * lleno}{'░' * (ANCHO - lleno)} {avance['total']:4.0%}  {avance['nombre']}  {detalle}"
-    print(f"\r\033[K{texto}", end="", file=sys.stderr, flush=True)
+    _pintar(avance["total"], f"{avance['nombre']}  {detalle}")
+
+
+def _pintar(fraccion: float, texto: str) -> None:
+    lleno = round(ANCHO * fraccion)
+    print(f"\r{'█' * lleno}{'░' * (ANCHO - lleno)} {fraccion:4.0%}  {texto:60}", end="", file=sys.stderr, flush=True)
 
 
 def _reloj(segundos: float) -> str:
@@ -82,6 +85,17 @@ def cancelar(args) -> None:
     canciones.buscar(args.cancion).cancelar()
 
 
+def modelos(args) -> None:
+    pintado = None
+
+    def mostrar(etapa, fraccion):
+        nonlocal pintado
+        if pintado != (pintado := (etapa.clave, int(fraccion * 100))):
+            _pintar(fraccion, f"Modelo: {etapa.nombre}")
+    motor.bajar_modelos(mostrar)
+    print(file=sys.stderr)
+
+
 def abrir(args) -> None:
     from stems import servidor
     servidor.abrir(args.puerto, args.navegador)
@@ -105,6 +119,7 @@ def _argumentos() -> argparse.ArgumentParser:
     orden(ver, "Las pistas de una canción").add_argument("cancion")
     orden(cancelar, "Detiene una separación en curso", ()).add_argument("cancion")
     orden(continuar, "Sigue una canción en espera (lo usa la interfaz)", ()).add_argument("cancion")
+    orden(modelos, "Baja los modelos que falten, unos 2 GB en total", ())
     o = orden(abrir, "Abre la interfaz en el navegador", ())
     o.add_argument("--puerto", type=int, default=8745)
     o.add_argument("--sin-navegador", dest="navegador", action="store_false")
@@ -116,6 +131,9 @@ def _interrumpir(*_):
 
 
 def main() -> None:
+    for salida in (sys.stdout, sys.stderr):
+        salida.reconfigure(encoding="utf-8")  # Windows usa otra al escribir a un archivo o a otro programa
+    sistema.asegurar_ffmpeg()
     signal.signal(signal.SIGTERM, _interrumpir)  # cancelar limpia igual que Ctrl+C
     args = _argumentos().parse_args(sys.argv[1:] or ["abrir"])
     try:

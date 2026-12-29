@@ -1,4 +1,4 @@
-"""Leer, medir y sumar audio."""
+"""Leer, convertir y medir audio."""
 import subprocess
 from pathlib import Path
 
@@ -16,7 +16,7 @@ def convertir(origen: Path, destino: Path, ganancia: float = 1.0) -> None:
     orden = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(origen), "-map", "0:a:0", "-ac", "2", "-ar", str(FRECUENCIA),
              "-af", f"volume={ganancia}:precision=float", "-c:a", "pcm_f32le", "-f", "wav", str(destino)]
     try:
-        hecho = subprocess.run(orden, capture_output=True, text=True, errors="replace")
+        hecho = subprocess.run(orden, capture_output=True, encoding="utf-8", errors="replace")
     except FileNotFoundError:
         raise ValueError("falta instalar ffmpeg") from None
     if hecho.returncode:

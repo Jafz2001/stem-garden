@@ -1,0 +1,53 @@
+name: Temporal
+on: push
+jobs:
+  pc-limpio:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: "Mis cosas (2)/stems" }
+      - name: Instalar sin Python, ffmpeg ni uv
+        working-directory: "Mis cosas (2)/stems"
+        run: |
+          $env:PATH = "C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
+          Get-Command python, ffmpeg, uv -ErrorAction SilentlyContinue | Format-Table Name, Source
+          cmd /c "stems.bat lista"; "codigo $LASTEXITCODE"
+          .venv\Scripts\python.exe -c "import torch, sys; print(sys.version, torch.__version__)"
+          Get-ChildItem models, .venv\ffmpeg | Format-Table Name, Length
+      - name: Pagina, separar, cancelar, seguir y borrar
+        working-directory: "Mis cosas (2)/stems"
+        run: |
+          $limpio = "C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
+          .venv\Scripts\python.exe pruebas\sonido.py "Canción ñ.wav"
+          $viejo = $env:PATH; $env:PATH = $limpio
+          Start-Process cmd -ArgumentList '/c "stems.bat abrir --sin-navegador > web.log 2>&1"' -WindowStyle Hidden
+          $env:PATH = $viejo
+          $h = @{ "X-Stems" = "1" }; $a = "http://127.0.0.1:8745/api/canciones"; $c = "$a/Canci%C3%B3n%20%C3%B1"
+          for ($i = 0; $i -lt 40; $i++) { try { Invoke-RestMethod $a | Out-Null; break } catch { Start-Sleep 1 } }
+          (Invoke-WebRequest "http://127.0.0.1:8745/app.js").Headers["Content-Type"]
+          (Invoke-RestMethod -Method Post -Headers $h -InFile "Canción ñ.wav" "$a`?nombre=Canci%C3%B3n%20%C3%B1.wav&hasta=piezas").estado
+          for ($i = 0; $i -lt 60; $i++) { $e = (Invoke-RestMethod $a)[0]; if ($e.avance.fase -eq "separando") { break }; Start-Sleep 1 }
+          "antes de cancelar: $($e.estado) $($e.avance | ConvertTo-Json -Compress)"
+          "cancelada en: " + (Measure-Command { $script:r = Invoke-RestMethod -Method Post -Headers $h "$c/cancelar" }).TotalSeconds + " " + $r.estado
+          Get-ChildItem -Force "salida\Canción ñ" | Format-Table Name, Length
+          Invoke-RestMethod -Method Post -Headers $h "$c/seguir?hasta=piezas" | Out-Null
+          $edge = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+          for ($i = 0; $i -lt 400; $i++) {
+            $e = (Invoke-RestMethod $a)[0]
+            if ($e.avance.total -gt 0.35 -and -not $foto) { $foto = 1; Start-Process $edge "--headless=new --disable-gpu --window-size=1360,900 --virtual-time-budget=4000 --screenshot=$env:RUNNER_TEMP\avance.png http://127.0.0.1:8745/" -Wait }
+            if ($e.estado -notin "espera", "separando") { break }; Start-Sleep 1
+          }
+          "final: $($e.estado) $($e.error) pistas $(($e.pistas | Get-Member -MemberType NoteProperty).Count)"
+          Start-Process $edge "--headless=new --disable-gpu --window-size=1360,900 --virtual-time-budget=4000 --screenshot=$env:RUNNER_TEMP\lista.png http://127.0.0.1:8745/" -Wait
+          "carpeta: " + (Invoke-WebRequest -Method Post -Headers $h "$c/carpeta" -SkipHttpErrorCheck).Content
+          "segunda vez:"; cmd /c "stems.bat abrir --sin-navegador"; "codigo $LASTEXITCODE"
+          "powershell sin .bat:"; .\stems lista
+          "git bash:"; & "C:\Program Files\Git\bin\bash.exe" -c "./stems lista --json | head -c 300"
+          "ver:"; cmd /c "stems.bat ver `"Canción ñ`" --json > ver.json"; Get-Content ver.json -Encoding utf8 | ForEach-Object { $_.Substring(0, 200) }
+          Invoke-RestMethod -Method Delete -Headers $h $c | Out-Null; "queda en salida: $((Get-ChildItem salida).Name)"
+          Get-Content web.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fotos, path: "${{ runner.temp }}/*.png" }

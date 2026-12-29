@@ -12,17 +12,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from stems import audio, canciones
+from stems import audio, canciones, sistema
 from stems.etapas import ETAPAS, PISTAS, PROFUNDIDADES
 
 PAGINAS = {archivo.name: archivo for archivo in (Path(__file__).parent / "web").iterdir()}  # solo esto se sirve
 LOCALES = ("127.0.0.1", "localhost", "[::1]")
+TIPOS = mimetypes.MimeTypes()  # sin mirar el registro de Windows, donde .js puede figurar como texto
 TRAMO_MAXIMO = 30 * audio.FRECUENCIA
 
 
 def _continuar(cancion: canciones.Cancion) -> None:
-    trabajo = subprocess.Popen([sys.executable, "-m", "stems", "continuar", cancion.id], stdin=subprocess.DEVNULL,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    trabajo = sistema.lanzar([sys.executable, "-m", "stems", "continuar", cancion.id])
     threading.Thread(target=trabajo.wait, daemon=True).start()
 
 
@@ -55,7 +55,7 @@ class Pedido(BaseHTTPRequestHandler):
         self._bytes(json.dumps(datos, ensure_ascii=False).encode(), "application/json; charset=utf-8", estado)
 
     def _archivo(self, archivo: Path) -> None:
-        tipo = mimetypes.guess_type(archivo.name)[0] or "application/octet-stream"
+        tipo = TIPOS.guess_type(archivo.name)[0] or "application/octet-stream"
         self._cabeceras(tipo, archivo.stat().st_size)
         with archivo.open("rb") as f:
             shutil.copyfileobj(f, self.wfile, 1 << 20)
@@ -113,9 +113,10 @@ class Pedido(BaseHTTPRequestHandler):
 
     def carpeta(self, cancion):
         """Abre la carpeta de la canción en el explorador de archivos de este computador."""
-        abridor = "open" if sys.platform == "darwin" else "xdg-open"
-        if subprocess.run([abridor, str(cancion.carpeta)], capture_output=True, timeout=10).returncode:
-            raise ValueError(f"no se pudo abrir la carpeta; está en {cancion.carpeta}")
+        try:
+            sistema.mostrar_carpeta(cancion.carpeta)
+        except (OSError, subprocess.SubprocessError):
+            raise ValueError(f"no se pudo abrir la carpeta; está en {cancion.carpeta}") from None
         self._json({})
 
     RUTAS = {("GET", "inicio"): inicio, ("GET", "canciones"): lista, ("POST", "canciones"): subir}
@@ -154,9 +155,16 @@ class Pedido(BaseHTTPRequestHandler):
     do_GET = do_POST = do_DELETE = _atender
 
 
+class Servidor(ThreadingHTTPServer):
+    allow_reuse_address = not sistema.WINDOWS  # ahí dejaría que dos programas usen el mismo puerto
+
+
 def abrir(puerto: int, navegador: bool) -> None:
-    servidor = ThreadingHTTPServer(("127.0.0.1", puerto), Pedido)
-    direccion = f"http://127.0.0.1:{servidor.server_port}"
+    direccion = f"http://127.0.0.1:{puerto}"
+    try:
+        servidor = Servidor(("127.0.0.1", puerto), Pedido)
+    except OSError:
+        raise ValueError(f"el puerto {puerto} está ocupado; si Stems ya está abierto, entra a {direccion}") from None
     print(f"Stems está abierto en {direccion}. Se cierra con Ctrl+C.", flush=True)
     if navegador:
         threading.Timer(0.3, webbrowser.open, [direccion]).start()

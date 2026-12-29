@@ -3,24 +3,24 @@
 La ficha es la única fuente de estado. La escribe el proceso que separa y la leen la web y la
 terminal, así que un trabajo lanzado desde cualquiera de las dos se ve en la otra.
 """
-import fcntl
 import hashlib
 import json
 import os
 import re
 import shutil
-import signal
 import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from stems import audio
+from stems import audio, sistema
 from stems.etapas import PISTAS, PROFUNDIDADES, etapas_hasta
 
 RAIZ = Path(__file__).resolve().parents[2]
 MODELOS = Path(os.environ.get("STEMS_MODELOS", RAIZ / "models"))
 SALIDA = Path(os.environ.get("STEMS_SALIDA", RAIZ / "salida"))
 FICHA = "stems.json"
+TRABAJO = ".trabajo-"  # con esto empiezan las carpetas temporales de cada etapa
+LARGO = 100  # letras del nombre: Windows no acepta rutas de más de 260
 ACTIVOS = ("espera", "separando")
 ARRANQUE = 30  # segundos que puede tardar en partir el proceso de una canción en espera
 PACIENCIA = 15  # segundos que se espera a que un proceso cancelado se detenga
@@ -32,7 +32,7 @@ class Cancion:
         self._leer()
 
     def _leer(self) -> None:
-        self.datos = json.loads((self.carpeta / FICHA).read_text(encoding="utf-8"))
+        self.datos = json.loads(sistema.insistir((self.carpeta / FICHA).read_bytes))
         if self.activa and not self.proceso() and time.time() - self.datos["pedida"] > ARRANQUE:
             self.datos.update(estado="error", error="el proceso se cerró antes de terminar", avance=None)
 
@@ -54,11 +54,13 @@ class Cancion:
         """Marca la canción como ocupada por este proceso. El candado se suelta solo si el proceso muere."""
         with (self.carpeta / ".proceso").open("a+") as f:
             for intento in range(20):  # quien consulta `proceso` lo ocupa un instante
-                if _bloquear(f, fcntl.LOCK_EX):
+                if sistema.bloquear(f):
                     break
                 time.sleep(0.05 * bool(intento))
             else:
                 raise ValueError(f"«{self.id}» ya se está separando")
+            self._limpiar()
+            f.truncate(0)  # si el anterior murió de golpe, dejó su número
             f.write(str(os.getpid()))
             f.flush()
             try:
@@ -70,9 +72,14 @@ class Cancion:
         """El proceso que la está separando, si sigue vivo."""
         try:
             with (self.carpeta / ".proceso").open() as f:
-                return None if _bloquear(f, fcntl.LOCK_SH) else int(f.read() or 0) or None
+                return None if sistema.bloquear(f, compartido=True) else int(f.read() or 0) or None
         except FileNotFoundError:
             return None
+
+    def _limpiar(self) -> None:
+        """Borra lo que dejó a medias un proceso que murió de golpe."""
+        for sobra in self.carpeta.glob(f"{TRABAJO}*"):
+            sistema.insistir(shutil.rmtree, sobra)
 
     def guardar(self, **cambios) -> None:
         self.datos.update(cambios)
@@ -103,18 +110,19 @@ class Cancion:
         if not self.activa:
             return
         if proceso := self.proceso():
-            os.kill(proceso, signal.SIGTERM)
+            sistema.detener(proceso)
             limite = time.monotonic() + PACIENCIA
             while self.proceso():
                 if time.monotonic() > limite:
                     raise ValueError(f"«{self.id}» no se detuvo; prueba de nuevo en un momento")
                 time.sleep(0.1)
+            self._limpiar()
             self._leer()  # pudo terminar una etapa mientras se detenía
         self.guardar(estado="cancelada", avance=None)
 
     def borrar(self) -> None:
         self.cancelar()
-        shutil.rmtree(self.carpeta)
+        sistema.insistir(shutil.rmtree, self.carpeta)
 
     def resumen(self) -> dict:
         """Ficha para mostrar: con la ruta de cada pista y sin datos internos."""
@@ -124,19 +132,11 @@ class Cancion:
         return {"id": self.id, "carpeta": str(self.carpeta), **visibles, "pistas": pistas}
 
 
-def _bloquear(archivo, modo: int) -> bool:
-    try:
-        fcntl.flock(archivo, modo | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return False
-    return True
-
-
 def _escribir(carpeta: Path, datos: dict) -> None:
     """Reemplaza la ficha de una vez, para que nadie la lea a medio escribir."""
     temporal = carpeta / f"{FICHA}.tmp"
     temporal.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
-    temporal.replace(carpeta / FICHA)
+    sistema.insistir(temporal.replace, carpeta / FICHA)
 
 
 def crear(origen: Path, hasta: str, nombre: str | None = None) -> Cancion:
@@ -145,7 +145,7 @@ def crear(origen: Path, hasta: str, nombre: str | None = None) -> Cancion:
     if not origen.is_file():
         raise ValueError(f"no existe el archivo {origen}")
     huella = hashlib.sha1(origen.read_bytes()).hexdigest()
-    nombre = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", nombre or origen.stem).strip(" .") or "Canción"
+    nombre = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", nombre or origen.stem)[:LARGO].strip(" .") or "Canción"
     carpeta, copia = SALIDA / nombre, 1
     while carpeta.exists():
         if (carpeta / FICHA).exists() and (cancion := Cancion(carpeta)).datos["huella"] == huella:
@@ -163,7 +163,7 @@ def crear(origen: Path, hasta: str, nombre: str | None = None) -> Cancion:
             "forma": audio.medir(sonido)["forma"], "pistas": {},
         })
     except BaseException:
-        shutil.rmtree(carpeta)
+        sistema.insistir(shutil.rmtree, carpeta)
         raise
     return Cancion(carpeta)
 

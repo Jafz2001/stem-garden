@@ -1,18 +1,18 @@
 """Todo el recorrido con un separador falso: no necesita modelos ni tarjeta gráfica."""
-import fcntl
 import http.client
 import json
 import os
+import subprocess
+import sys
 import threading
 import time
-from http.server import ThreadingHTTPServer
 from urllib.parse import quote
 
 import numpy as np
 import pytest
 import soundfile as sf
 
-from stems import audio, canciones, cli, motor, servidor
+from stems import audio, canciones, cli, motor, servidor, sistema
 from stems.etapas import ETAPAS, PISTAS
 
 
@@ -92,7 +92,7 @@ def test_consultar_el_proceso_no_impide_tomarla(tema):
     with cancion.tomar():
         assert cancion.proceso() == os.getpid()
     with (cancion.carpeta / ".proceso").open() as consulta:
-        fcntl.flock(consulta, fcntl.LOCK_SH)
+        assert sistema.bloquear(consulta, compartido=True)
         threading.Timer(0.2, consulta.close).start()
         with cancion.tomar():
             pass
@@ -113,9 +113,39 @@ def test_cancelar_conserva_las_pistas_terminadas(tema):
     assert cancion.datos["estado"] == "cancelada" and list(cancion.datos["pistas"]) == ["voz", "instrumental"]
 
 
+def test_cancelar_detiene_el_proceso_y_limpia(tema, salida):
+    cancion = canciones.crear(tema, "voz")
+    cancion.pedir("voz")
+    (cancion.carpeta / ".proceso").write_text("999999")  # de un proceso que murió de golpe
+    programa = ("import sys, time; from stems import cli, motor; sys.argv = ['stems', 'continuar', 'Tema'];"
+                "motor.separar.__defaults__ = (print, lambda *_: time.sleep(60)); cli.main()")
+    entorno = os.environ | {"STEMS_SALIDA": str(salida), "PYTHONPATH": os.pathsep.join(sys.path)}
+    trabajo = subprocess.Popen([sys.executable, "-c", programa], env=entorno)
+    limite = time.monotonic() + 30
+    while not list(cancion.carpeta.glob(f"{canciones.TRABAJO}*/entrada.wav")):
+        assert time.monotonic() < limite and trabajo.poll() is None
+        time.sleep(0.05)
+    cancion = canciones.buscar(cancion.id)
+    assert cancion.datos["estado"] == "separando"
+    cancion.cancelar()
+    assert trabajo.wait(5) and canciones.buscar(cancion.id).datos["estado"] == "cancelada"
+    assert not list(cancion.carpeta.glob(f"{canciones.TRABAJO}*"))
+    cancion.borrar()
+    assert not cancion.carpeta.exists()
+
+
+def test_leer_la_ficha_mientras_se_escribe(tema):
+    cancion = canciones.crear(tema, "voz")
+    escritor = threading.Thread(target=lambda: [cancion.guardar(avance=i) for i in range(300)])
+    escritor.start()
+    while escritor.is_alive():
+        canciones.buscar(cancion.id)
+    assert canciones.buscar(cancion.id).datos["avance"] == 299
+
+
 def test_un_archivo_sin_audio_no_deja_carpeta(tmp_path, salida):
     malo = tmp_path / "nota.txt"
-    malo.write_text("hola")
+    malo.write_text("año", encoding="utf-8")
     with pytest.raises(ValueError, match="no se pudo leer"):
         canciones.crear(malo, "voz")
     assert not list(salida.iterdir())
@@ -160,26 +190,26 @@ def test_separar_en_json_y_los_errores(tema, monkeypatch, capsys):
 @pytest.fixture
 def web(monkeypatch):
     monkeypatch.setattr(servidor, "_continuar", lambda cancion: motor.separar(cancion, separador=repartir))
-    servicio = ThreadingHTTPServer(("127.0.0.1", 0), servidor.Pedido)
+    servicio = servidor.Servidor(("127.0.0.1", 0), servidor.Pedido)
     threading.Thread(target=servicio.serve_forever, daemon=True).start()
 
     def pedir(metodo, ruta, cuerpo=None, propio=True, **cabeceras):
         conexion = http.client.HTTPConnection("127.0.0.1", servicio.server_port)
         conexion.request(metodo, ruta, cuerpo, ({"X-Stems": "1"} if propio else {}) | cabeceras)
         respuesta = conexion.getresponse()
-        return respuesta.status, respuesta.read()
+        return respuesta.status, respuesta.read(), respuesta.headers["Content-Type"]
     yield pedir
     servicio.shutdown()
     servicio.server_close()
 
 
 def test_la_web_de_principio_a_fin(web, tema):
-    estado, cuerpo = web("POST", f"/api/canciones?hasta=piezas&nombre={quote('Canción ñ.wav')}", tema.read_bytes())
+    estado, cuerpo, _ = web("POST", f"/api/canciones?hasta=piezas&nombre={quote('Canción ñ.wav')}", tema.read_bytes())
     assert estado == 200 and json.loads(cuerpo)["id"] == "Canción ñ"
     ruta = f"/api/canciones/{quote('Canción ñ')}"
     assert json.loads(web("GET", "/api/canciones")[1])[0]["estado"] == "lista"
     assert len(web("GET", f"{ruta}/sonido/voz?desde=10&cuantos=100")[1]) == 100 * 2 * 2
-    assert web("GET", "/")[0] == 200
+    assert web("GET", "/")[0] == 200 and "javascript" in web("GET", "/app.js")[2]
     assert web("DELETE", ruta)[0] == 200
     assert json.loads(web("GET", "/api/canciones")[1]) == []
 
