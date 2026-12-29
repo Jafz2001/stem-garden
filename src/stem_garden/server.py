@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from stem_garden import audio, songs, system
+from stem_garden import audio, settings, songs, system
 from stem_garden.stages import STAGES, TRACKS, with_needed
 
 PAGES = {file.name: file for file in (Path(__file__).parent / "web").iterdir()}  # nothing else is served
@@ -57,11 +57,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def start(self):
         self._json({
-            "stages": [{"key": s.key, "part": s.part, "name": s.name, "source": s.source, "tracks": s.tracks, "best": s.best}
+            "stages": [{"key": s.key, "part": s.part, "name": s.name, "source": s.source, "tracks": s.tracks, "best": s.best,
+                        "seconds": s.seconds}
                        for s in STAGES],
             "tracks": {k: {"name": t.name, "parent": t.parent} for k, t in TRACKS.items()},
             "sampleRate": audio.SAMPLE_RATE,
         })
+
+    def settings(self):
+        self._json(settings.read())
+
+    def change_settings(self):
+        settings.change("best" in self.query, self.query.get("output", ""))
+        self.settings()
 
     def list(self):
         self._json([s.summary() for s in songs.everything()])
@@ -79,7 +87,7 @@ class Handler(BaseHTTPRequestHandler):
                     missing -= len(chunk)
             if missing:
                 raise ValueError("the upload was cut off")
-            song = songs.create(uploaded, Path(name).stem, "best" in self.query)
+            song = songs.create(uploaded, Path(name).stem)
         self._request(song, parts)
 
     def resume(self, song):
@@ -115,7 +123,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError(f"could not open the folder; it is at {song.folder}") from None
         self._json({})
 
-    ROUTES = {("GET", "start"): start, ("GET", "songs"): list, ("POST", "songs"): upload}
+    ROUTES = {("GET", "start"): start, ("GET", "songs"): list, ("POST", "songs"): upload,
+              ("GET", "settings"): settings, ("POST", "settings"): change_settings}
     SONG_ROUTES = {("DELETE", "delete"): delete, ("POST", "resume"): resume, ("POST", "cancel"): cancel,
                    ("POST", "folder"): folder, ("GET", "sound"): sound}
 

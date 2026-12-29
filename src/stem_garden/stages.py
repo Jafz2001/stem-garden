@@ -94,13 +94,13 @@ STAGES = (
     Stage("guitars", "guitars", "Guitars", "bs_roformer_mega_guitars.ckpt", "guitar",
           {"electric-guitar": "electric", "acoustic-guitar": "acoustic"}, 50),
     Stage("strings", "sounds", "Strings", "bs_roformer_strings_gilliaan_v2.ckpt", "other",
-          {"strings": "strings"}, 53, rest="unbowed"),
+          {"strings": "strings"}, 67, rest="unbowed"),
     Stage("sounds", "sounds", "Sounds", "bs_roformer_mega_sounds.ckpt", "unbowed",
-          {"synth": "synth", "organ": "organ", "wind": "wind"}, 53, rest="rest"),
+          {"synth": "synth", "organ": "organ", "wind": "wind"}, 49, rest="rest"),
     Stage("drums", "drums", "Drum kit", "MDX23C-DrumSep-5-jarredou.ckpt", "drums",
-          {"kick": "kick", "snare": "snare", "toms": "toms", "hh": "hihat", "cymbals": "cymbals"}, 28),
+          {"kick": "kick", "snare": "snare", "toms": "toms", "hh": "hihat", "cymbals": "cymbals"}, 25),
     Stage("cymbals", "drums", "Ride and crash", "MDX23C-DrumSep-aufr33-jarredou.ckpt", "cymbals",
-          {"ride": "ride"}, 34, rest="crash"),  # this model hears the rest of the kit worse
+          {"ride": "ride"}, 32, rest="crash"),  # this model hears the rest of the kit worse
     Stage("percussion", "percussion", "Percussion", "bs_roformer_mega_congas.ckpt", "percussion",
           {"congas": "congas", "tambourine": "tambourine", "bells": "bells", "triangle": "triangle", "wind-chimes": "chimes"},
           56, rest="clatter"),

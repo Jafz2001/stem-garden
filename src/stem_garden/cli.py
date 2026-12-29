@@ -122,8 +122,9 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("songs", nargs="+", type=Path)
     c.add_argument("--parts", type=lambda text: with_needed(text.split(",")), default=PARTS,
                    help=f"what to get, separated by commas: {','.join(PARTS)} (default: everything)")
-    c.add_argument("--best", action="store_true",
-                   help="cleaner vocals, bass and drums; about twice as slow, and downloads 4 GB the first time")
+    c.add_argument("--best", action=argparse.BooleanOptionalAction,
+                   help="cleaner vocals, bass and drums; about twice as slow, and downloads 4 GB the first time (default: as in "
+                        "the page's settings)")
     command("list", list_songs, "Saved songs and their state")
     command("show", show, "The tracks of a song").add_argument("song")
     command("cancel", cancel, "Stop a running split", ()).add_argument("song")

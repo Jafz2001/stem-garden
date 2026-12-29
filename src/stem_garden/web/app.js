@@ -348,16 +348,21 @@ const bed = ({ key, source, tracks }) => h('label', {},
   h('strong', {}, OPTIONS[key][0]),
   buds(tracks.filter((track) => !['rhythm', 'cymbals', 'unbowed', 'bleed'].includes(track))));
 
-const split = attempt(async (file, options) => {
+const split = attempt(async (file, chosen) => {
   uploads.set(file.name, 0);
   try {
-    const added = await upload(file, options, (amount) => { uploads.set(file.name, amount); showLibrary(); });
+    const added = await upload(file, chosen, (amount) => { uploads.set(file.name, amount); showLibrary(); });
     choose(added.id);
   } finally {
     uploads.delete(file.name);
     await refresh();
   }
 });
+
+// Settings
+
+/** What the best quality adds to a song split whole. */
+const extraSeconds = () => stages.reduce((sum, { best, seconds }) => sum + (best === null ? 0 : best ? seconds : -seconds), 0);
 
 // Updates
 
@@ -397,8 +402,27 @@ $('parts').append(...parts.map(bed));
 $('quality').append(h('label', {},
   h('input', { type: 'checkbox', id: 'best' }),
   h('strong', {}, 'Best quality'),
-  h('small', {}, 'Cleaner vocals, drums and bass, in about twice the time. The first time it downloads 4 GB.'),
+  h('small', {}, `Better vocals, drums and bass, for every new song. It adds about ${Math.round(extraSeconds() / 60)} minutes to a
+    6-minute song on an RTX 3060, and hours without a graphics card. The first time it downloads 4\u00a0GB.`),
   buds(['vocals', 'drums', 'bass'])));
+$('settings').onclick = attempt(async () => {
+  const { best, output } = await read(['settings']);
+  $('best').checked = best;
+  $('output').value = output;
+  $('problem').textContent = '';
+  $('choices').showModal();
+});
+$('leave').onclick = () => $('choices').close();
+$('choices').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await send('POST', ['settings'], { output: $('output').value, ...($('best').checked && { best: true }) });
+    $('choices').close();
+    await refresh();
+  } catch ({ message }) {
+    $('problem').textContent = message;
+  }
+};
 $('parts').onchange = matchParts;
 $('all').onclick = () => {
   const everything = !allChosen();
@@ -408,9 +432,8 @@ $('all').onclick = () => {
 showChoice();
 $('ask').onclose = () => {
   if ($('ask').returnValue !== 'split') return;
-  const options = { parts: [...$('parts').querySelectorAll(':checked')].map((box) => box.value) };
-  if ($('best').checked) options.best = true;
-  toUpload.forEach((file) => split(file, options));
+  const chosen = [...$('parts').querySelectorAll(':checked')].map((box) => box.value);
+  toUpload.forEach((file) => split(file, chosen));
 };
 addEventListener('hashchange', () => { choose(idInAddress()); showLibrary(); draw(); });
 addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });

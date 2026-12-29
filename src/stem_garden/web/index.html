@@ -10,7 +10,10 @@
 <body>
 <header class="topbar">
   <h1><img src="icon.svg" alt="" width="34" height="34">Stem Garden</h1>
-  <button type="button" class="primary" id="add">Split a song</button>
+  <div>
+    <button type="button" id="settings">Settings</button>
+    <button type="button" class="primary" id="add">Split a song</button>
+  </div>
 </header>
 <div class="workspace">
   <nav id="library" aria-label="Songs"></nav>
@@ -32,10 +35,24 @@
       <button type="button" class="link" id="all"></button>
     </header>
     <fieldset id="parts"></fieldset>
-    <fieldset id="quality"></fieldset>
     <div class="buttons">
       <button value="">Back</button>
       <button value="split" class="primary" id="go">Split</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="choices" aria-labelledby="settings-title">
+  <form>
+    <header><h2 id="settings-title">Settings</h2></header>
+    <fieldset id="quality"></fieldset>
+    <label for="output"><strong>Folder of the songs</strong>
+      <input id="output" autocomplete="off" spellcheck="false">
+      <small>The songs already split stay in their folder. To see them again, come back to it.</small>
+    </label>
+    <p role="alert" id="problem"></p>
+    <div class="buttons">
+      <button type="button" id="leave">Back</button>
+      <button class="primary">Save</button>
     </div>
   </form>
 </dialog>

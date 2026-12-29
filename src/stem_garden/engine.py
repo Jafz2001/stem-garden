@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from stem_garden import audio, best, choir, models, system
-from stem_garden.songs import MODELS, OUTPUT, WORK, Song
+from stem_garden.songs import MODELS, WORK, Song
 from stem_garden.stages import STAGES, TRACKS, Stage
 
 # audio-separator rescales stems that go over 1.0, which breaks the balance between tracks.
@@ -25,8 +25,8 @@ Splitter = Callable[[Stage, Path, Path, Report], dict[str, Path]]  # -> name the
 @contextmanager
 def _turn():
     """One job at a time on this computer: the graphics card cannot hold two."""
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    with (OUTPUT / ".turn").open("w") as f:
+    MODELS.mkdir(parents=True, exist_ok=True)
+    with (MODELS / ".turn").open("w") as f:
         while not system.lock(f):
             time.sleep(REPORT_EVERY)
         for leftover in MODELS.glob("*.partial"):  # downloads of a process that died abruptly

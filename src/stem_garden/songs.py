@@ -13,16 +13,13 @@ from collections.abc import Iterable
 from contextlib import contextmanager
 from pathlib import Path
 
-from stem_garden import audio, system
+from stem_garden import audio, settings, system
 from stem_garden.stages import STAGES, TRACKS, with_needed
 
-ROOT = Path(__file__).resolve().parents[2]
-MODELS = Path(os.environ.get("STEM_GARDEN_MODELS", ROOT / "models"))
-OUTPUT = Path(os.environ.get("STEM_GARDEN_OUTPUT", ROOT / "output"))
+MODELS = Path(os.environ.get("STEM_GARDEN_MODELS", settings.ROOT / "models"))
 RECORD = "song.json"
 WORK = ".work-"    # prefix of each stage's temporary folder
 MAX_NAME = 100     # characters: Windows rejects paths over 260
-BEST = " - Best quality"  # what sets it apart from the same song in the normal one
 ACTIVE = ("waiting", "splitting")
 STARTUP = 30       # seconds the process of a waiting song may take to start
 PATIENCE = 15      # seconds to wait for a cancelled process to stop
@@ -146,20 +143,22 @@ def _write(folder: Path, data: dict) -> None:
     system.insist(temporary.replace, folder / RECORD)
 
 
-def create(source: Path, name: str | None = None, best: bool = False) -> Song:
-    """Registers a song. If the same file was already there in the same quality, returns the existing one."""
+def create(source: Path, name: str | None = None, best: bool | None = None) -> Song:
+    """Registers a song, in the quality of the settings unless another is given. If the same file was already there in that
+    quality, returns the existing one."""
+    chosen = settings.read()
+    best, output = chosen["best"] if best is None else best, Path(chosen["output"])
     source = Path(source)
     if not source.is_file():
         raise ValueError(f"there is no file {source}")
-    fingerprint = hashlib.sha1(source.read_bytes()).hexdigest() + BEST * best
+    fingerprint = hashlib.sha1(source.read_bytes()).hexdigest() + "-best" * best
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", name or source.stem)[:MAX_NAME].strip(" .") or "Song"
-    name += BEST * best
-    folder, copy = OUTPUT / name, 1
+    folder, copy = output / name, 1
     while folder.exists():
         if (folder / RECORD).exists() and (song := Song(folder)).data["fingerprint"] == fingerprint:
             return song
         copy += 1
-        folder = OUTPUT / f"{name} ({copy})"
+        folder = output / f"{name} ({copy})"
     folder.mkdir(parents=True)
     try:
         original = folder / ".original.wav"
@@ -178,7 +177,7 @@ def create(source: Path, name: str | None = None, best: bool = False) -> Song:
 
 def find(name: str) -> Song:
     """A saved song, by its id or by the path of its folder."""
-    folder = OUTPUT / Path(name).name
+    folder = settings.output() / Path(name).name
     if not (folder / RECORD).is_file():
         raise ValueError(f"there is no song “{name}”; see the names with: stem-garden list")
     return Song(folder)
@@ -186,4 +185,5 @@ def find(name: str) -> Song:
 
 def everything() -> list[Song]:
     """Newest first."""
-    return sorted(map(Song, (f.parent for f in OUTPUT.glob(f"*/{RECORD}"))), key=lambda s: s.data["created"], reverse=True)
+    saved = (Song(record.parent) for record in settings.output().glob(f"*/{RECORD}"))
+    return sorted(saved, key=lambda s: s.data["created"], reverse=True)

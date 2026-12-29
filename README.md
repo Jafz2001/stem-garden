@@ -36,6 +36,7 @@ folder.
 - **Open a flower** to see what is inside: the voices, the choir, the guitars, the kit, the percussion.
 - **The tracks are saved** in `output/<song>/`: the main ones at the top, like `Drums.wav`, and their pieces in folders, like
   `Drums/Kick.wav`. Clicking the path opens the folder.
+- **Settings** has the best quality and the folder where the songs are saved.
 
 Songs are separated one at a time; the rest wait their turn.
 
@@ -54,16 +55,17 @@ Songs are separated one at a time; the rest wait their turn.
 | `percussion` | congas and bongos, tambourine, bells, triangle, wind chimes, other percussion | MVSep Mega 53 | no public score | MIT | 56 s | 1.6 GB |
 | `drums` | kick, snare, toms, hi-hat, ride, crash | [MDX23C DrumSep 5 stems](https://huggingface.co/bitnimble/stem_separation), jarredou; ride and crash, MDX23C DrumSep 6 stems, aufr33 and jarredou | [kick 16.66, snare 11.53, toms 12.32, hi-hat 4.05](https://mvsep.com/quality_checker/leaderboard/drumsep5) | not stated | 57 s | 0.9 GB |
 
-**Best quality** is a box to tick when adding a song (`--best` in the terminal). It takes the vocals, the drums and the bass from
-[Stem Fission Large](https://github.com/facebookresearch/stem-fission), by Meta, in its medium setting (MIT licence):
+**Best quality** is a choice in the settings, off at first, that holds for every new song. It takes the vocals, the drums and
+the bass from [Stem Fission Large](https://github.com/facebookresearch/stem-fission), by Meta, in its medium setting (MIT
+licence):
 
 | | Vocals | Instrumental | Bass | Drums with percussion | Everything, 6-minute song | VRAM |
 |---|---|---|---|---|---|---|
 | Normal | 11.5 | 17.8 | 14.6 | 14.1 | 10 min | 2.0 GB |
 | Best quality | 12.7 | 19.0 | 16.1 | 15.4 | 19 min | 3.4 GB |
 
-It is saved as another song, so both can be compared. Its models take 4 GB more, downloaded the first time it is used. Without a
-graphics card it takes hours.
+Splitting a song again after changing it gives a second copy, so both can be compared. Its models take 4 GB more, downloaded
+the first time it is used. Without a graphics card it takes hours.
 
 - **Sound:** every track is a stereo WAV at 44.1 kHz, 32-bit float. That is what the models work at: a song at 48 or 96 kHz is
   converted. All the tracks have the length of the song and start with it.
@@ -73,8 +75,8 @@ graphics card it takes hours.
   [lead vocals](https://mvsep.com/quality_checker/leaderboard/lead_back_vocals): higher is better, and 1 dB can be heard.
 - **Backing vocals** come out in one track, however many singers there are. The choir model was made for choirs: with pop
   harmonies, the voices may get mixed up.
-- **Guitars, percussion, synth, organ and wind** come from one model for 53 instruments. Its author warns that it may do worse than a model
-  made for a single one.
+- **Guitars, percussion, synth, organ and wind** come from one model for 53 instruments. Its author warns that it may do worse
+  than a model made for a single one.
 - **Licences** are those of the models, which are downloaded from their authors and are not part of this repository. Where none is
   stated, ask the author before using the model in a product.
 
@@ -87,8 +89,9 @@ graphics card it takes hours.
 | Free disk | 13 GB, or 17 GB with the best quality, plus 0.7 GB per minute of music with every track | |
 | System | 64-bit Windows, macOS or Linux | |
 
-The minimum memory and the 4 GB card are estimates from what it uses at its peak: 4.8 GB of memory and 2 GB of VRAM, or 3.4 GB in the best quality. Without a
-graphics card, an 18-core Xeon took 3 times the length of the song for the vocals alone; everything would take about 25 times.
+The minimum memory and the 4 GB card are estimates from what it uses at its peak: 4.8 GB of memory and 2 GB of VRAM, or 3.4 GB
+in the best quality. Without a graphics card, an 18-core Xeon took 3 times the length of the song for the vocals alone;
+everything would take about 25 times.
 
 ## From the terminal or with an agent
 
@@ -97,7 +100,7 @@ On Windows, use `stem-garden.bat` instead of `./stem-garden`.
 ```sh
 ./stem-garden split song.flac                    # everything
 ./stem-garden split song.flac --parts backing    # only some parts, separated by commas, and the ones they need
-./stem-garden split song.flac --best             # cleaner vocals, drums and bass, in about twice the time
+./stem-garden split song.flac --best             # in the best quality, or --no-best, whatever the settings say
 ./stem-garden list                               # songs and their state
 ./stem-garden show "song"                        # its tracks, with loudness and path
 ./stem-garden cancel "song"
@@ -119,6 +122,7 @@ ln -s "$PWD/skills/stem-garden" ~/.claude/skills/stem-garden
 |---|---|
 | `stages.py` | The stages, their models and the tracks each one gives |
 | `engine.py` | Splits and reports progress |
+| `settings.py` | What is chosen once, for every new song. Kept in `settings.json` |
 | `songs.py` | The saved songs. Each one keeps its state in `song.json` |
 | `models.py` | The models that audio-separator does not have |
 | `choir.py`, `scnet/` | Splits the choir |

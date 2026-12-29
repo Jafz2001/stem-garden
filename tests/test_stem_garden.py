@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from stem_garden import audio, best, cli, engine, models, server, songs, system
+from stem_garden import audio, best, cli, engine, models, server, settings, songs, system
 from stem_garden.stages import PARTS, STAGES, TRACKS, with_needed
 
 system.ensure_ffmpeg()
@@ -21,8 +21,8 @@ system.ensure_ffmpeg()
 
 @pytest.fixture(autouse=True)
 def output(tmp_path, monkeypatch):
-    for module in (songs, engine):
-        monkeypatch.setattr(module, "OUTPUT", tmp_path / "output")
+    monkeypatch.setattr(settings, "FILE", tmp_path / "settings.json")
+    monkeypatch.setenv("STEM_GARDEN_OUTPUT", str(tmp_path / "output"))
     monkeypatch.setattr(engine, "MODELS", tmp_path)  # each turn deletes the unfinished downloads it finds there
     return tmp_path / "output"
 
@@ -92,7 +92,7 @@ def test_every_instrument_of_a_cut_reaches_its_stage():
 
 def test_the_same_song_can_be_had_in_both_qualities(tune):
     normal, better = split(tune, "instruments"), split(tune, "instruments", best=True)
-    assert (normal.id, better.id) == ("Tune", "Tune - Best quality")
+    assert (normal.id, better.id) == ("Tune", "Tune (2)")
     assert set(normal.data["tracks"]) == set(better.data["tracks"])
     assert songs.create(tune, best=True).id == better.id
 
@@ -266,6 +266,16 @@ def test_the_web_from_start_to_finish(web, tune):
     assert web("GET", "/")[0] == 200 and "javascript" in web("GET", "/app.js")[2]
     assert web("DELETE", route)[0] == 200
     assert json.loads(web("GET", "/api/songs")[1]) == []
+
+
+def test_the_settings_hold_for_every_new_song(web, tune, tmp_path, monkeypatch):
+    monkeypatch.delenv("STEM_GARDEN_OUTPUT")
+    chosen = tmp_path / "Mis canciones"
+    assert web("POST", "/api/settings?output=songs")[0] == 400
+    assert json.loads(web("GET", "/api/settings")[1])["best"] is False
+    assert web("POST", f"/api/settings?best=true&output={quote(str(chosen))}")[0] == 200
+    web("POST", "/api/songs?parts=vocals&name=Tune.wav", tune.read_bytes())
+    assert songs.find("Tune").folder == chosen / "Tune" and songs.find("Tune").data["best"]
 
 
 def test_the_web_rejects_outsiders(web, tune, output):

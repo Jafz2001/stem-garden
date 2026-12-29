@@ -30,7 +30,7 @@ run installs everything and downloads the models, which can take several minutes
    takes several times longer than `vocals`.
 
    `--best` gives cleaner vocals, drums and bass, but takes about twice as long and downloads 4 GB the first time. Use it only when
-   asked for the best quality. The result is another song, "<name> - Best quality".
+   asked for the best quality. Without it, the settings of the page decide; `--no-best` makes sure of the fast one.
 
 2. **Follow the progress** with the last line: `total` goes from 0 to 1 and `remaining` is seconds left. Standard error only
    carries library warnings.
