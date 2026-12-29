@@ -172,7 +172,9 @@ def _run_stage(song: Song, stage: Stage, splitter: Splitter, progress: Progress)
         measures = {}
         for key, sound in sounds.items():
             sound /= HEADROOM
-            audio.write(song.folder / TRACKS[key].file, sound)
+            file = song.folder / TRACKS[key].file
+            file.parent.mkdir(exist_ok=True)
+            audio.write(file, sound)
             measures[key] = audio.measure(sound)
     song.add_tracks(measures)
     if stage.source is None:

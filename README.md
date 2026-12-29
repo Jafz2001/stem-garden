@@ -34,7 +34,8 @@ folder.
 - **Click a flower** to hear only that track, and **the root** to hear everything. Switching keeps the same second, and the
   finished tracks can be heard while the rest is still being separated.
 - **Open a flower** to see what is inside: the voices, the choir, the guitars, the kit, the percussion.
-- **The tracks are saved** in `output/<song>/`. Clicking the path opens the folder.
+- **The tracks are saved** in `output/<song>/`: the main ones at the top, like `Drums.wav`, and their pieces in folders, like
+  `Drums/Kick.wav`. Clicking the path opens the folder.
 
 Songs are separated one at a time; the rest wait their turn.
 

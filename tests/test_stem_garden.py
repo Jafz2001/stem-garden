@@ -59,6 +59,7 @@ def test_splits_everything_and_keeps_the_level(tune, best):
     song = split(tune, best=best)
     assert song.data["state"] == "done"
     assert set(song.data["tracks"]) == set(TRACKS)
+    assert (song.folder / "Drums.wav").exists() and (song.folder / "Drums" / "Kick.wav").exists()
     original = audio.read(tune)
     for stage in song.stages:
         source = audio.read(song.file(stage.source)) if stage.source else original

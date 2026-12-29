@@ -7,8 +7,12 @@ from dataclasses import dataclass
 class Track:
     key: str
     name: str
-    file: str
+    folder: str | None = None  # inside the song's; None = with the main tracks
     parent: str | None = None  # track it comes from; None = the song
+
+    @property
+    def file(self) -> str:
+        return f"{self.folder}/{self.name}.wav" if self.folder else f"{self.name}.wav"
 
 
 @dataclass(frozen=True)
@@ -30,43 +34,43 @@ class Stage:
 
 
 TRACKS = {t.key: t for t in (
-    Track("vocals", "Vocals", "01 Vocals.wav"),
-    Track("lead", "Lead vocals", "13 Vocals - Lead.wav", "vocals"),
-    Track("backing", "Backing vocals", "14 Vocals - Backing.wav", "vocals"),
-    Track("soprano", "Soprano", "15 Backing - Soprano.wav", "backing"),
-    Track("alto", "Alto", "16 Backing - Alto.wav", "backing"),
-    Track("tenor", "Tenor", "17 Backing - Tenor.wav", "backing"),
-    Track("low", "Bass voice", "18 Backing - Bass voice.wav", "backing"),
-    Track("instrumental", "Instrumental", "00 Instrumental.wav"),
-    Track("rhythm", "Drums and percussion", "19 Drums and percussion.wav", "instrumental"),
-    Track("drums", "Drums", "02 Drums.wav", "rhythm"),
-    Track("kick", "Kick", "07 Drums - Kick.wav", "drums"),
-    Track("snare", "Snare", "08 Drums - Snare.wav", "drums"),
-    Track("toms", "Toms", "09 Drums - Toms.wav", "drums"),
-    Track("hihat", "Hi-hat", "10 Drums - HiHat.wav", "drums"),
-    Track("cymbals", "Ride and crash", "34 Drums - Ride and crash.wav", "drums"),
-    Track("ride", "Ride", "11 Drums - Ride.wav", "cymbals"),
-    Track("crash", "Crash", "12 Drums - Crash.wav", "cymbals"),
-    Track("percussion", "Percussion", "20 Percussion.wav", "rhythm"),
-    Track("congas", "Congas and bongos", "28 Percussion - Congas and bongos.wav", "percussion"),
-    Track("tambourine", "Tambourine", "29 Percussion - Tambourine.wav", "percussion"),
-    Track("bells", "Bells", "30 Percussion - Bells.wav", "percussion"),
-    Track("triangle", "Triangle", "31 Percussion - Triangle.wav", "percussion"),
-    Track("chimes", "Wind chimes", "32 Percussion - Wind chimes.wav", "percussion"),
-    Track("clatter", "Other percussion", "33 Percussion - Other.wav", "percussion"),
-    Track("bass", "Bass", "03 Bass.wav", "instrumental"),
-    Track("guitar", "Guitar", "04 Guitar.wav", "instrumental"),
-    Track("electric", "Electric guitar", "21 Guitar - Electric.wav", "guitar"),
-    Track("acoustic", "Acoustic guitar", "22 Guitar - Acoustic.wav", "guitar"),
-    Track("piano", "Piano", "05 Piano.wav", "instrumental"),
-    Track("other", "Other", "06 Other.wav", "instrumental"),
-    Track("strings", "Strings", "25 Other - Strings.wav", "other"),
-    Track("unbowed", "Other without strings", "35 Other - Without strings.wav", "other"),
-    Track("synth", "Synth", "23 Other - Synth.wav", "unbowed"),
-    Track("organ", "Organ", "24 Other - Organ.wav", "unbowed"),
-    Track("wind", "Wind", "26 Other - Wind.wav", "unbowed"),
-    Track("rest", "The rest", "27 Other - The rest.wav", "unbowed"),
-    Track("bleed", "Vocal bleed", "99 Vocal bleed in instrumental.wav", "instrumental"),
+    Track("vocals", "Vocals"),
+    Track("lead", "Lead vocals", "Vocals", "vocals"),
+    Track("backing", "Backing vocals", "Vocals", "vocals"),
+    Track("soprano", "Soprano", "Vocals", "backing"),
+    Track("alto", "Alto", "Vocals", "backing"),
+    Track("tenor", "Tenor", "Vocals", "backing"),
+    Track("low", "Bass voice", "Vocals", "backing"),
+    Track("instrumental", "Instrumental"),
+    Track("rhythm", "Drums and percussion", "Drums", "instrumental"),
+    Track("drums", "Drums", parent="rhythm"),
+    Track("kick", "Kick", "Drums", "drums"),
+    Track("snare", "Snare", "Drums", "drums"),
+    Track("toms", "Toms", "Drums", "drums"),
+    Track("hihat", "Hi-hat", "Drums", "drums"),
+    Track("cymbals", "Ride and crash", "Drums", "drums"),
+    Track("ride", "Ride", "Drums", "cymbals"),
+    Track("crash", "Crash", "Drums", "cymbals"),
+    Track("percussion", "Percussion", parent="rhythm"),
+    Track("congas", "Congas and bongos", "Percussion", "percussion"),
+    Track("tambourine", "Tambourine", "Percussion", "percussion"),
+    Track("bells", "Bells", "Percussion", "percussion"),
+    Track("triangle", "Triangle", "Percussion", "percussion"),
+    Track("chimes", "Wind chimes", "Percussion", "percussion"),
+    Track("clatter", "Other percussion", "Percussion", "percussion"),
+    Track("bass", "Bass", parent="instrumental"),
+    Track("guitar", "Guitar", parent="instrumental"),
+    Track("electric", "Electric guitar", "Guitar", "guitar"),
+    Track("acoustic", "Acoustic guitar", "Guitar", "guitar"),
+    Track("piano", "Piano", parent="instrumental"),
+    Track("other", "Other", parent="instrumental"),
+    Track("strings", "Strings", "Other", "other"),
+    Track("unbowed", "Other without strings", "Other", "other"),
+    Track("synth", "Synth", "Other", "unbowed"),
+    Track("organ", "Organ", "Other", "unbowed"),
+    Track("wind", "Wind", "Other", "unbowed"),
+    Track("rest", "The rest", "Other", "unbowed"),
+    Track("bleed", "Vocal bleed", "Vocals", "instrumental"),
 )}
 
 STAGES = (
