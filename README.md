@@ -40,7 +40,9 @@ folder.
 
 Songs are separated one at a time; the rest wait their turn.
 
-![Choosing what to separate: each part opens or closes its flowers](docs/best-quality.png)
+![Choosing what to separate: each part opens or closes its flowers](docs/choosing.png)
+
+![The settings: the best quality and the folder of the songs](docs/settings.png)
 
 ## What it separates
 
