@@ -3,7 +3,7 @@
 Splits a song into vocals, drums, bass, guitar, piano and other, and the drums into kick, snare, toms, hi-hat, ride and
 crash. It runs entirely on your computer, from a web page or from the terminal.
 
-![The song grows like a plant and each instrument opens its own flower](docs/stems.png)
+![The song grows like a plant and each instrument opens its own flower](docs/stem-garden.png)
 
 A stem is also part of a plant: the song grows and branches while it is being separated, and that growth is the progress
 bar. Each flower takes its shape from the loudness of its track, so every song gives a different bouquet.
@@ -13,9 +13,9 @@ bar. Each flower takes its shape from the loudness of its track, so every song g
 You need nothing beforehand: the first start installs Python, ffmpeg, the build that uses your graphics card and the three
 models, all inside the program's folder. It downloads 3 to 5 GB, once.
 
-**Windows:** [download the ZIP](https://github.com/Jafz2001/stem-garden/archive/refs/heads/main.zip), extract it and double-click
-`stem-garden.bat`. If Windows says it does not recognise the app, choose *More info* and *Run anyway*. If it asks for Visual C++,
-install [this Microsoft package](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+**Windows:** [download the ZIP](https://github.com/Jafz2001/stem-garden/archive/refs/heads/main.zip), extract it and
+double-click `stem-garden.bat`. If Windows says it does not recognise the app, choose *More info* and *Run anyway*. If it asks
+for Visual C++, install [this Microsoft package](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
 **Mac and Linux:**
 
@@ -30,7 +30,8 @@ folder.
 ## Use
 
 - **Drop a song** on the page and choose how far to separate it. You can go further later, from where it stopped.
-- **Click a flower** to hear only that track, and **the root** to hear everything. Switching keeps the same second.
+- **Click a flower** to hear only that track, and **the root** to hear everything. Switching keeps the same second, and the
+  finished tracks can be heard while the rest is still being separated.
 - **The tracks are saved** in `output/<song>/` as 44.1 kHz WAV files. Clicking the path opens the folder.
 
 On an RTX 3060, a 4-minute song takes about 2 minutes. On an M1 Mac, about 30. Songs are separated one at a time; the rest

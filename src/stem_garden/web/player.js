@@ -11,7 +11,8 @@ const DOWNLOADS = 5;     // at once: browsers allow six, and the page needs one
 export class Player {
   #context; #song; #sampleRate; #timer;
   #tracks = new Map();  // key -> { gain, meter, chunks }; chunks: index -> AudioBuffer, or a ticket while it downloads
-  #heard = []; #sources = new Set(); #downloads = 0; #samples = new Float32Array(1024);
+  #heard = []; #wanted = [];  // what sounds, and what was asked for: it takes over once it is ready
+  #sources = new Set(); #downloads = 0; #samples = new Float32Array(1024);
   #mark = 0;            // where it stopped, in seconds of the song
   #start = null;        // when second 0 falls on the audio clock; null while nothing sounds
   playing = false;
@@ -60,13 +61,17 @@ export class Player {
     return { gain, meter, chunks: new Map() };
   }
 
-  /** Leaves only these tracks sounding, with a soft step so that it does not click. */
+  /** Leaves only these tracks sounding. What was already sounding goes on until they are ready. */
   hear(keys) {
-    this.#heard = keys;
-    for (const [key, { gain }] of this.#tracks) {
-      gain.gain.setTargetAtTime(keys.includes(key) ? 1 : 0, this.#context.currentTime, .015);
-    }
+    this.#wanted = keys;
     this.#tick();
+  }
+
+  #switch() {
+    this.#heard = this.#wanted;
+    for (const [key, { gain }] of this.#tracks) {  // with a soft step, so that it does not click
+      gain.gain.setTargetAtTime(this.#heard.includes(key) ? 1 : 0, this.#context.currentTime, .015);
+    }
   }
 
   /** How loud a track is right now, 0 to 1. */
@@ -106,9 +111,10 @@ export class Player {
   #tick() {
     if (!this.playing) return;
     if (this.position >= this.#song.duration) return this.pause();
+    if (this.#heard !== this.#wanted && (this.#start === null || this.#isReady(this.#wanted, TO_CONTINUE))) this.#switch();
     if (this.#start === null) {
-      if (this.#isReady(TO_START)) this.#begin();
-    } else if (!this.#isReady(TO_CONTINUE)) this.#hold();
+      if (this.#isReady(this.#heard, TO_START)) this.#begin();
+    } else if (!this.#isReady(this.#heard, TO_CONTINUE)) this.#hold();
     this.#download();
   }
 
@@ -119,9 +125,9 @@ export class Player {
     return Array.from({ length: last - first + 1 }, (_, i) => first + i);
   }
 
-  #isReady(seconds) {
+  #isReady(keys, seconds) {
     const chunks = this.#chunksFor(seconds);
-    return this.#heard.every((key) => chunks.every((i) => this.#tracks.get(key)?.chunks.get(i) instanceof AudioBuffer));
+    return keys.every((key) => chunks.every((i) => this.#tracks.get(key)?.chunks.get(i) instanceof AudioBuffer));
   }
 
   #begin() {
@@ -150,12 +156,12 @@ export class Player {
     source.start(this.#start + i * CHUNK + offset, offset);
   }
 
-  /** Asks for the nearest missing chunks and forgets the ones left behind. What is heard goes one chunk ahead of the rest. */
+  /** Asks for the nearest missing chunks and forgets the ones left behind. What was asked for goes one chunk ahead of the rest. */
   #download() {
     const chunks = this.#chunksFor(AHEAD), missing = [];
     for (const [key, track] of this.#tracks) {
       for (const i of track.chunks.keys()) if (!chunks.includes(i)) track.chunks.delete(i);
-      for (const i of chunks) if (!track.chunks.has(i)) missing.push({ key, track, i, turn: this.#heard.includes(key) ? i : i + 1 });
+      for (const i of chunks) if (!track.chunks.has(i)) missing.push({ key, track, i, turn: this.#wanted.includes(key) ? i : i + 1 });
     }
     missing.sort((a, b) => a.turn - b.turn);
     missing.slice(0, DOWNLOADS - this.#downloads).forEach((chunk) => this.#fetch(chunk));

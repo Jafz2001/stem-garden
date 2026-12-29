@@ -5,9 +5,9 @@ description: Split songs into tracks (vocals, instrumental, drums, bass, guitar,
 
 # Stem Garden
 
-The program is `stem-garden`, at the root of the repository: two folders above this skill, following the symlink if there is one
-(`realpath`). On Windows it is `stem-garden.bat`; in Git Bash, `stem-garden`. There is no need to open the page. The first run installs
-everything and downloads the models, which can take several minutes.
+The program is `stem-garden`, at the root of the repository: two folders above this skill, following the symlink if there is
+one (`realpath`). On Windows it is `stem-garden.bat`; in Git Bash, `stem-garden`. There is no need to open the page. The first
+run installs everything and downloads the models, which can take several minutes.
 
 1. **Separate** in the background, with the smallest depth that does the job:
 

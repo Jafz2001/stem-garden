@@ -166,7 +166,7 @@ function draw() {
     player.pause();
     solo = null;
   }
-  player.load(s, sounding(s).map((track) => track.key));
+  player.load(s, Object.keys(s.tracks).filter((key) => key !== 'instrumental' || !s.tracks.drums));
   showWhatIsHeard(s);
   if (isActive(s)) showProgress(s);
 }
