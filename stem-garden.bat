@@ -6,7 +6,7 @@ set "ROOT=%~dp0"
 set "VENV=%ROOT%.venv"
 set "PY=%VENV%\Scripts\python.exe"
 fc /b "%ROOT%pyproject.toml" "%VENV%\ready" >nul 2>&1 || call :install || goto :end
-"%PY%" -m stems %*
+"%PY%" -m stem_garden %*
 
 :end
 set "CODE=%errorlevel%"
@@ -15,7 +15,7 @@ if "%~1"=="" if not "%CODE%"=="0" pause
 exit /b %CODE%
 
 :install
-echo Setting up Stems, first time only. This downloads 3 to 5 GB... 1>&2
+echo Setting up Stem Garden, first time only. This downloads 3 to 5 GB... 1>&2
 set "UV=%ROOT%.uv\uv.exe"
 for /f "delims=" %%U in ('where uv 2^>nul') do set "UV=%%U"
 if not exist "%UV%" (
@@ -27,5 +27,5 @@ if not exist "%UV%" (
 if not exist "%PY%" ( "%UV%" venv -q --python 3.12 "%VENV%" || exit /b 1 )
 "%UV%" pip install --python "%PY%" --torch-backend auto -e "%ROOT%." || exit /b 1
 copy /y "%ROOT%pyproject.toml" "%VENV%\ready" >nul
-"%PY%" -m stems models || echo Any missing model will be downloaded when it is needed. 1>&2
+"%PY%" -m stem_garden models || echo Any missing model will be downloaded when it is needed. 1>&2
 exit /b 0

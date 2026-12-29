@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from stems import audio, cli, engine, server, songs, system
-from stems.stages import STAGES, TRACKS
+from stem_garden import audio, cli, engine, server, songs, system
+from stem_garden.stages import STAGES, TRACKS
 
 system.ensure_ffmpeg()
 
@@ -120,9 +120,9 @@ def test_cancelling_stops_the_process_and_cleans_up(tune, output):
     song = songs.create(tune, "vocals")
     song.request("vocals")
     (song.folder / ".process").write_text("999999")  # from a process that died abruptly
-    program = ("import sys, time; from stems import cli, engine; sys.argv = ['stems', 'resume', 'Tune'];"
+    program = ("import sys, time; from stem_garden import cli, engine; sys.argv = ['stem-garden', 'resume', 'Tune'];"
                "engine.split.__defaults__ = (print, lambda *_: time.sleep(60)); cli.main()")
-    environment = os.environ | {"STEMS_OUTPUT": str(output), "PYTHONPATH": os.pathsep.join(sys.path)}
+    environment = os.environ | {"STEM_GARDEN_OUTPUT": str(output), "PYTHONPATH": os.pathsep.join(sys.path)}
     job = subprocess.Popen([sys.executable, "-c", program], env=environment)
     deadline = time.monotonic() + 30
     while not list(song.folder.glob(f"{songs.WORK}*/source.wav")):
@@ -179,12 +179,12 @@ def test_a_dead_process_is_noticed(tune):
 
 def test_splitting_as_json_and_the_errors(tune, monkeypatch, capsys):
     monkeypatch.setattr(engine.split, "__defaults__", (engine.split.__defaults__[0], share_out))
-    monkeypatch.setattr("sys.argv", ["stems", "split", str(tune), "--depth", "vocals", "--json"])
+    monkeypatch.setattr("sys.argv", ["stem-garden", "split", str(tune), "--depth", "vocals", "--json"])
     cli.main()
     events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert events[0]["event"] == "progress" and events[-1]["event"] == "done"
     assert "shape" not in events[-1]["tracks"]["vocals"]
-    monkeypatch.setattr("sys.argv", ["stems", "show", "nothing", "--json"])
+    monkeypatch.setattr("sys.argv", ["stem-garden", "show", "nothing", "--json"])
     with pytest.raises(SystemExit) as finish:
         cli.main()
     assert finish.value.code == 1 and json.loads(capsys.readouterr().out)["event"] == "error"
@@ -198,7 +198,7 @@ def web(monkeypatch):
 
     def request(method, route, body=None, own=True, **headers):
         connection = http.client.HTTPConnection("127.0.0.1", service.server_port)
-        connection.request(method, route, body, ({"X-Stems": "1"} if own else {}) | headers)
+        connection.request(method, route, body, ({"X-Stem-Garden": "1"} if own else {}) | headers)
         response = connection.getresponse()
         return response.status, response.read(), response.headers["Content-Type"]
     yield request

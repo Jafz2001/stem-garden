@@ -1,5 +1,5 @@
 // Talks to the local server.
-const CLOSED = 'Stems is closed. Open it again to continue';
+const CLOSED = 'Stem Garden is closed. Open it again to continue';
 
 const url = (route, query = {}) => {
   const text = new URLSearchParams(query).toString();
@@ -16,7 +16,7 @@ async function request(route, query, options) {
 export const read = async (route) => (await request(route)).json();
 
 export const send = async (method, route, query) =>
-  (await request(route, query, { method, headers: { 'X-Stems': '1' } })).json();
+  (await request(route, query, { method, headers: { 'X-Stem-Garden': '1' } })).json();
 
 export const sound = async (route, query) => (await request(route, query)).arrayBuffer();
 
@@ -24,7 +24,7 @@ export const sound = async (route, query) => (await request(route, query)).array
 export const upload = (file, depth, onProgress) => new Promise((resolve, reject) => {
   const post = new XMLHttpRequest();
   post.open('POST', url(['songs'], { name: file.name, depth }));
-  post.setRequestHeader('X-Stems', '1');
+  post.setRequestHeader('X-Stem-Garden', '1');
   post.responseType = 'json';
   post.upload.onprogress = (e) => onProgress(e.loaded / e.total);
   post.onload = () => post.status === 200 ? resolve(post.response) : reject(new Error(post.response?.error ?? 'the upload failed'));

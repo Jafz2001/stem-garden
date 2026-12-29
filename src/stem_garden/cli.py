@@ -6,8 +6,8 @@ import sys
 import warnings
 from pathlib import Path
 
-from stems import engine, songs, system
-from stems.stages import DEPTHS
+from stem_garden import engine, songs, system
+from stem_garden.stages import DEPTHS
 
 WIDTH = 28
 PHASES = {"loading": "loading the model", "downloading": "downloading the model (first time only)", "splitting": ""}
@@ -99,12 +99,12 @@ def download_models(args) -> None:
 
 
 def open_page(args) -> None:
-    from stems import server
+    from stem_garden import server
     server.serve(args.port, args.browser)
 
 
 def _parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(prog="stems", description="Splits songs into tracks. With no command, opens the page.")
+    root = argparse.ArgumentParser(prog="stem-garden", description="Splits songs into tracks. With no command, opens the page.")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--json", action="store_true", help="one JSON line per event")
     commands = root.add_subparsers(dest="command", metavar="command")
@@ -146,5 +146,5 @@ def main() -> None:
     except Exception as error:
         if getattr(args, "json", False):
             _line({"event": "error", "error": str(error)})
-        print(f"\nstems: {error}", file=sys.stderr)
+        print(f"\nstem-garden: {error}", file=sys.stderr)
         sys.exit(1)

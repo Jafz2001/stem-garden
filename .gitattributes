@@ -1,4 +1,4 @@
 # Each launcher needs the line endings of its own system, wherever it is cloned.
-stems text eol=lf
+stem-garden text eol=lf
 *.command text eol=lf
 *.bat text eol=crlf

@@ -1,4 +1,4 @@
-"""Local web page. It keeps no state: it reads the records and launches `stems resume` for each song."""
+"""Local web page. It keeps no state: it reads the records and launches `stem-garden resume` for each song."""
 import json
 import mimetypes
 import shutil
@@ -12,8 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from stems import audio, songs, system
-from stems.stages import DEPTHS, STAGES, TRACKS
+from stem_garden import audio, songs, system
+from stem_garden.stages import DEPTHS, STAGES, TRACKS
 
 PAGES = {file.name: file for file in (Path(__file__).parent / "web").iterdir()}  # nothing else is served
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
@@ -22,7 +22,7 @@ LONGEST_CHUNK = 30 * audio.SAMPLE_RATE
 
 
 def _resume(song: songs.Song) -> None:
-    job = system.launch([sys.executable, "-m", "stems", "resume", song.id])
+    job = system.launch([sys.executable, "-m", "stem_garden", "resume", song.id])
     threading.Thread(target=job.wait, daemon=True).start()
 
 
@@ -124,9 +124,9 @@ class Handler(BaseHTTPRequestHandler):
     # Entry point
 
     def _allowed(self) -> bool:
-        """Only this computer, and changes only from this page (another site cannot send X-Stems)."""
+        """Only this computer, and changes only from this page (another site cannot send X-Stem-Garden)."""
         local = self.headers.get("Host", "").rpartition(":")[0] in LOCAL_HOSTS
-        return local and (self.command == "GET" or "X-Stems" in self.headers)
+        return local and (self.command == "GET" or "X-Stem-Garden" in self.headers)
 
     def _handle(self) -> None:
         address = urlsplit(self.path)
@@ -163,8 +163,8 @@ def serve(port: int, browser: bool) -> None:
     try:
         server = Server(("127.0.0.1", port), Handler)
     except OSError:
-        raise ValueError(f"port {port} is taken; if Stems is already open, go to {address}") from None
-    print(f"Stems is open at {address}. Close it with Ctrl+C.", flush=True)
+        raise ValueError(f"port {port} is taken; if Stem Garden is already open, go to {address}") from None
+    print(f"Stem Garden is open at {address}. Close it with Ctrl+C.", flush=True)
     if browser:
         threading.Timer(0.3, webbrowser.open, [address]).start()
     server.serve_forever()

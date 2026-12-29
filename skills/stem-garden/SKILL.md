@@ -1,18 +1,18 @@
 ---
-name: stems
-description: Split songs into tracks (vocals, instrumental, drums, bass, guitar, piano, other, and the individual drum pieces) with the local Stems program. Use when asked for stems, to remove or isolate vocals, for an instrumental or karaoke version, or for a single instrument from a song (also in Spanish - separar pistas, sacar la voz, instrumental).
+name: stem-garden
+description: Split songs into tracks (vocals, instrumental, drums, bass, guitar, piano, other, and the individual drum pieces) with the local Stem Garden program. Use when asked for stems, to remove or isolate vocals, for an instrumental or karaoke version, or for a single instrument from a song (also in Spanish - separar pistas, sacar la voz, instrumental).
 ---
 
-# Stems
+# Stem Garden
 
-The program is `stems`, at the root of the repository: two folders above this skill, following the symlink if there is one
-(`realpath`). On Windows it is `stems.bat`; in Git Bash, `stems`. There is no need to open the page. The first run installs
+The program is `stem-garden`, at the root of the repository: two folders above this skill, following the symlink if there is one
+(`realpath`). On Windows it is `stem-garden.bat`; in Git Bash, `stem-garden`. There is no need to open the page. The first run installs
 everything and downloads the models, which can take several minutes.
 
 1. **Separate** in the background, with the smallest depth that does the job:
 
    ```sh
-   <repo>/stems split "/path/song.flac" --depth vocals --json
+   <repo>/stem-garden split "/path/song.flac" --depth vocals --json
    ```
 
    | `--depth` | Gives |
@@ -32,4 +32,4 @@ everything and downloads the models, which can take several minutes.
   instrumental. Do not add a track to its own children.
 - `level` below -60 dB means the instrument is barely in the song.
 - Songs are separated one at a time; if another is running, this one waits its turn.
-- `<repo>/stems list --json` and `show "<id>" --json` show what already exists. `cancel "<id>"` stops one.
+- `<repo>/stem-garden list --json` and `show "<id>" --json` show what already exists. `cancel "<id>"` stops one.

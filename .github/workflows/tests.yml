@@ -13,9 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: windows-latest, shell: cmd, stems: .\stems.bat, python: .venv\Scripts\python.exe }
-          - { system: ubuntu-latest, shell: bash, stems: ./stems, python: .venv/bin/python }
-          - { system: macos-latest, shell: bash, stems: ./stems, python: .venv/bin/python }
+          - { system: windows-latest, shell: cmd, stems: .\stem-garden.bat, python: .venv\Scripts\python.exe }
+          - { system: ubuntu-latest, shell: bash, stems: ./stem-garden, python: .venv/bin/python }
+          - { system: macos-latest, shell: bash, stems: ./stem-garden, python: .venv/bin/python }
     runs-on: ${{ matrix.system }}
     timeout-minutes: 40
     defaults:

@@ -6,9 +6,9 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 
-from stems import audio, system
-from stems.songs import MODELS, OUTPUT, WORK, Song
-from stems.stages import STAGES, TRACKS, Stage
+from stem_garden import audio, system
+from stem_garden.songs import MODELS, OUTPUT, WORK, Song
+from stem_garden.stages import STAGES, TRACKS, Stage
 
 # audio-separator rescales stems that go over 1.0, which breaks the balance between tracks.
 # Each stage goes in at half volume, and its results come back doubled.

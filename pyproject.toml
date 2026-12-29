@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "stems"
+name = "stem-garden"
 version = "1.0.0"
 description = "Splits songs into vocals, instruments and drum pieces, from a web page or the terminal"
 requires-python = ">=3.10"
@@ -17,13 +17,13 @@ dependencies = ["audio-separator[cpu]==0.49.1", "audioread", "imageio-ffmpeg", "
 tests = ["pytest", "ruff"]
 
 [project.scripts]
-stems = "stems.cli:main"
+stem-garden = "stem_garden.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-stems = ["web/*"]
+stem_garden = ["web/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

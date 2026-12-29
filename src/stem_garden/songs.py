@@ -1,4 +1,4 @@
-"""The saved songs: one folder per song, with its tracks and its record, `stems.json`.
+"""The saved songs: one folder per song, with its tracks and its record, `song.json`.
 
 The record is the only source of state. The process that splits writes it, and the page and the
 terminal read it, so a job started from either one shows up in the other.
@@ -12,13 +12,13 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from stems import audio, system
-from stems.stages import DEPTHS, TRACKS, stages_to
+from stem_garden import audio, system
+from stem_garden.stages import DEPTHS, TRACKS, stages_to
 
 ROOT = Path(__file__).resolve().parents[2]
-MODELS = Path(os.environ.get("STEMS_MODELS", ROOT / "models"))
-OUTPUT = Path(os.environ.get("STEMS_OUTPUT", ROOT / "output"))
-RECORD = "stems.json"
+MODELS = Path(os.environ.get("STEM_GARDEN_MODELS", ROOT / "models"))
+OUTPUT = Path(os.environ.get("STEM_GARDEN_OUTPUT", ROOT / "output"))
+RECORD = "song.json"
 WORK = ".work-"    # prefix of each stage's temporary folder
 MAX_NAME = 100     # characters: Windows rejects paths over 260
 ACTIVE = ("waiting", "splitting")
@@ -172,7 +172,7 @@ def find(name: str) -> Song:
     """A saved song, by its id or by the path of its folder."""
     folder = OUTPUT / Path(name).name
     if not (folder / RECORD).is_file():
-        raise ValueError(f"there is no song “{name}”; see the names with: stems list")
+        raise ValueError(f"there is no song “{name}”; see the names with: stem-garden list")
     return Song(folder)
 
 

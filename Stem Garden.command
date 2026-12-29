@@ -1,3 +1,3 @@
 #!/bin/sh
 # Double click on a Mac: opens the page.
-exec "$(dirname "$0")/stems"
+exec "$(dirname "$0")/stem-garden"

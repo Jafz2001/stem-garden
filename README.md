@@ -1,4 +1,4 @@
-# Stems
+# Stem Garden
 
 Splits a song into vocals, drums, bass, guitar, piano and other, and the drums into kick, snare, toms, hi-hat, ride and
 crash. It runs entirely on your computer, from a web page or from the terminal.
@@ -13,18 +13,18 @@ bar. Each flower takes its shape from the loudness of its track, so every song g
 You need nothing beforehand: the first start installs Python, ffmpeg, the build that uses your graphics card and the three
 models, all inside the program's folder. It downloads 3 to 5 GB, once.
 
-**Windows:** [download the ZIP](https://github.com/Jafz2001/stems/archive/refs/heads/main.zip), extract it and double-click
-`stems.bat`. If Windows says it does not recognise the app, choose *More info* and *Run anyway*. If it asks for Visual C++,
+**Windows:** [download the ZIP](https://github.com/Jafz2001/stem-garden/archive/refs/heads/main.zip), extract it and double-click
+`stem-garden.bat`. If Windows says it does not recognise the app, choose *More info* and *Run anyway*. If it asks for Visual C++,
 install [this Microsoft package](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
 **Mac and Linux:**
 
 ```sh
-git clone https://github.com/Jafz2001/stems && cd stems
-./stems
+git clone https://github.com/Jafz2001/stem-garden && cd stem-garden
+./stem-garden
 ```
 
-It then opens at <http://127.0.0.1:8745>. On a Mac you can also double-click `Stems.command`. To uninstall, delete the
+It then opens at <http://127.0.0.1:8745>. On a Mac you can also double-click `Stem Garden.command`. To uninstall, delete the
 folder.
 
 ## Use
@@ -38,24 +38,24 @@ wait their turn.
 
 ## From the terminal or with an agent
 
-On Windows, use `stems.bat` instead of `./stems`.
+On Windows, use `stem-garden.bat` instead of `./stem-garden`.
 
 ```sh
-./stems split song.flac                    # vocals and instruments
-./stems split song.flac --depth drums      # also the drum pieces; --depth vocals, only vocals and instrumental
-./stems list                               # songs and their state
-./stems show "song"                        # its tracks, with loudness and path
-./stems cancel "song"
-./stems models                             # downloads any missing model
+./stem-garden split song.flac                    # vocals and instruments
+./stem-garden split song.flac --depth drums      # also the drum pieces; --depth vocals, only vocals and instrumental
+./stem-garden list                               # songs and their state
+./stem-garden show "song"                        # its tracks, with loudness and path
+./stem-garden cancel "song"
+./stem-garden models                             # downloads any missing model
 ```
 
 With `--json`, `split`, `list` and `show` print one JSON line per event. Whatever you start in the terminal shows up on
 the page, and the other way round. Repeating a finished song does not process it again: you get what is already there.
 
-[`skills/stems`](skills/stems/SKILL.md) teaches Claude Code to use it. To have it in all your projects:
+[`skills/stem-garden`](skills/stem-garden/SKILL.md) teaches Claude Code to use it. To have it in all your projects:
 
 ```sh
-ln -s "$PWD/skills/stems" ~/.claude/skills/stems
+ln -s "$PWD/skills/stem-garden" ~/.claude/skills/stem-garden
 ```
 
 ## How it is built
@@ -64,12 +64,12 @@ ln -s "$PWD/skills/stems" ~/.claude/skills/stems
 |---|---|
 | `stages.py` | The stages, their models and the tracks each one gives |
 | `engine.py` | Splits and reports progress |
-| `songs.py` | The saved songs. Each one keeps its state in `stems.json` |
+| `songs.py` | The saved songs. Each one keeps its state in `song.json` |
 | `audio.py` | Reads, converts and measures sound |
 | `system.py` | What differs between Windows, Mac and Linux |
 | `cli.py`, `server.py`, `web/` | The terminal and the page |
 
-`STEMS_OUTPUT` and `STEMS_MODELS` change the folders for songs and models.
+`STEM_GARDEN_OUTPUT` and `STEM_GARDEN_MODELS` change the folders for songs and models.
 
 Every change is tested on Windows, Mac and Linux with [GitHub Actions](.github/workflows/tests.yml): a clean install, the
 tests and a separation with the real models.
