@@ -16,11 +16,11 @@
   --teal: light-dark(#0b7f86, #43c3c4);
 }
 [data-track] { --c: var(--saffron); }
-[data-track=vocals] { --c: var(--poppy); }
+:is([data-track=vocals], [data-track=lead], [data-track=backing], [data-track=soprano], [data-track=alto], [data-track=tenor], [data-track=low]) { --c: var(--poppy); }
 [data-track=bass] { --c: var(--cobalt); }
-[data-track=guitar] { --c: var(--magenta); }
+:is([data-track=guitar], [data-track=electric], [data-track=acoustic]) { --c: var(--magenta); }
 [data-track=piano] { --c: var(--white); }
-[data-track=other], [data-track=instrumental] { --c: var(--teal); }
+:is([data-track=other], [data-track=instrumental], [data-track=synth], [data-track=organ], [data-track=strings], [data-track=wind], [data-track=rest]) { --c: var(--teal); }
 [data-track=bleed] { --c: var(--soft); }
 
 * { box-sizing: border-box; min-width: 0; }
@@ -70,8 +70,9 @@ a.entry:hover { background: color-mix(in oklab, var(--raised), transparent 45%);
 
 .status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; }
 .status p { font-size: 19px; font-weight: 600; }
+.further { justify-content: flex-start; }
 .problem { padding: 14px 14px 14px 20px; border-radius: 16px; background: var(--raised); }
-.stages { flex-basis: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; }
+.stages { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px 16px; }
 .stage { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-content: end; font-size: 15px; }
 .stage progress { grid-column: 1 / -1; }
 
@@ -84,6 +85,7 @@ a.entry:hover { background: color-mix(in oklab, var(--raised), transparent 45%);
 .hushed { opacity: .28; }
 #root { position: absolute; left: 0; width: var(--root); height: var(--root); min-height: 0; padding: 0; translate: 0 -50%; border-radius: 50%; background: var(--stem); }
 #root:hover:enabled { background: color-mix(in oklab, var(--stem), var(--ink) 18%); }
+#root:disabled { opacity: 1; }
 #root:disabled .sign { visibility: hidden; }
 #root svg { width: 100%; height: 100%; }
 #root .sign { fill: light-dark(#fff, #2a1433); }
@@ -96,7 +98,7 @@ a.entry:hover { background: color-mix(in oklab, var(--raised), transparent 45%);
 .piece { min-height: 54px; }
 .listen { width: 60px; height: 60px; min-height: 0; padding: 0; background: none; border-radius: 50%; color: inherit; }
 .listen:hover { background: none; }
-.listen:disabled { cursor: default; }
+.listen:disabled { opacity: 1; cursor: default; }
 .piece .listen { width: 44px; height: 44px; margin-left: 8px; }
 .flower { display: block; width: 100%; height: 100%; overflow: visible; }
 .petals { fill: var(--c); stroke: color-mix(in oklab, var(--c), var(--ground) 45%); stroke-width: 1; scale: var(--beat, 1); transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
@@ -123,7 +125,7 @@ button.listen:hover:enabled .petals { transform: scale(1.08) rotate(6deg); }
 .empty { display: grid; justify-items: start; align-content: center; gap: 14px; min-height: 60vh; max-width: 34em; }
 .empty h2 { font-size: clamp(34px, 5vw, 56px); line-height: 1; letter-spacing: -.03em; }
 .empty p { font-size: 18px; }
-.dropping::after { content: 'Drop to split'; position: fixed; inset: 12px; display: grid; place-items: center; border-radius: 28px; background: color-mix(in oklab, var(--stem), transparent 8%);
+.dropping:not(:has(dialog[open]))::after { content: 'Drop to split'; position: fixed; inset: 12px; display: grid; place-items: center; border-radius: 28px; background: color-mix(in oklab, var(--stem), transparent 8%);
   color: light-dark(#fff, #2a1433); font-size: 44px; font-weight: 700; pointer-events: none; }
 
 #transport { display: flex; align-items: center; gap: 14px; padding: 12px 28px; background: var(--raised); }
@@ -135,18 +137,37 @@ button.listen:hover:enabled .petals { transform: scale(1.08) rotate(6deg); }
 @keyframes loading { to { opacity: .3; } }
 #now-playing { display: flex; align-items: center; gap: 10px; min-width: 150px; }
 
-dialog { width: min(480px, calc(100vw - 32px)); padding: 26px; border: 0; border-radius: 24px; background: var(--raised); color: inherit; }
+dialog { width: min(820px, calc(100vw - 32px)); padding: 22px; border: 0; border-radius: 28px; background: var(--raised); color: inherit; }
+dialog form { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; max-height: calc(100vh - 80px); }
 dialog::backdrop { background: color-mix(in oklab, #2d1035, transparent 35%); }
+dialog header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 16px 4px 10px; }
 dialog h2 { font-size: 26px; line-height: 1.1; letter-spacing: -.02em; }
-#chosen { margin-top: 6px; color: var(--soft); overflow-wrap: anywhere; }
-fieldset { display: grid; gap: 8px; margin: 18px 0; padding: 0; border: 0; }
-fieldset label { display: grid; padding: 12px 16px; border-radius: 16px; background: var(--ground); cursor: pointer; }
-fieldset input { position: absolute; opacity: 0; }
-fieldset label:has(:checked) { background: var(--stem); color: light-dark(#fff, #2a1433); }
-fieldset label:has(:checked) small { color: inherit; }
+#seed { width: 100%; min-height: 88px; padding: 10px 20px; display: grid; grid-template-columns: auto 1fr; align-content: center; gap: 0 20px; text-align: start; white-space: normal;
+  border: 2px dashed color-mix(in oklab, var(--stem), transparent 30%); border-radius: 20px; background: var(--ground); }
+#seed:hover, .dropping #seed { border-color: var(--stem); background: color-mix(in oklab, var(--ground), var(--stem) 14%); }
+#seed i { grid-row: 1 / 3; align-self: center; width: 26px; height: 26px; margin: 15px; border-radius: 50%; background: var(--stem); transition: scale .45s cubic-bezier(.3, 1.4, .5, 1); }
+#seed:hover i { scale: 1.25; }
+#seed.planted { border-style: solid; border-color: var(--stem); }
+#seed.planted i { scale: 2.1; }
+#seed strong { align-self: end; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
+fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 8px; padding: 0; margin: 0; border: 0; border-radius: 18px; overflow-y: auto; }
+fieldset label { display: grid; gap: 6px; align-content: start; padding: 12px 14px; border-radius: 18px; background: color-mix(in oklab, var(--ground), transparent 55%); cursor: pointer; }
+fieldset label:hover { background: color-mix(in oklab, var(--ground), transparent 30%); }
+fieldset label:has(:checked) { background: var(--ground); }
+fieldset label:has(:disabled) { cursor: default; }
 fieldset label:has(:focus-visible) { outline: 3px solid var(--cobalt); outline-offset: 2px; }
-.buttons { display: flex; justify-content: end; gap: 10px; }
+fieldset input { position: absolute; opacity: 0; pointer-events: none; }
+fieldset strong { font-size: 16px; }
+.flowers { display: flex; flex-wrap: wrap; gap: 4px 2px; }
+.flowers > span { width: 54px; display: grid; justify-items: center; gap: 2px; text-align: center; }
+.flowers .flower { width: 36px; height: 36px; }
+.flowers small { font-size: 12px; line-height: 1.15; }
+label:not(:has(:checked)) .flowers { opacity: .45; }
+label:not(:has(:checked)) .petals { transform: scale(.4) rotate(-50deg); }
+label:not(:has(:checked)) strong { color: var(--soft); }
+.buttons { display: flex; justify-content: end; gap: 10px; margin-top: 16px; }
 .buttons button:not(.primary) { background: none; }
+button:disabled { opacity: .45; cursor: default; }
 #notice { position: fixed; left: 50%; bottom: 92px; translate: -50%; max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: 16px; background: var(--button); color: var(--ground); font-weight: 600; }
 
 @media (max-width: 980px) {
@@ -162,6 +183,6 @@ fieldset label:has(:focus-visible) { outline: 3px solid var(--cobalt); outline-o
   #transport { padding: 10px 16px; }
 }
 @media (max-width: 560px) {
-  .stages { grid-auto-flow: row; gap: 10px; }
+  fieldset { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; } }

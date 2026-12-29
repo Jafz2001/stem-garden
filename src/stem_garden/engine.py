@@ -6,7 +6,7 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 
-from stem_garden import audio, system
+from stem_garden import audio, models, system
 from stem_garden.songs import MODELS, OUTPUT, WORK, Song
 from stem_garden.stages import STAGES, TRACKS, Stage
 
@@ -59,8 +59,21 @@ def _open_separator(folder: Path, report: Report):
     class DownloadBar(Bar):
         phase = "downloading"
 
+    class GardenSeparator(Separator):
+        """Also knows the models that audio-separator does not have."""
+
+        def get_model_checksums(self):
+            return super().get_model_checksums() | {name: checksum for name, (_, checksum) in models.FILES.items()}
+
+        def download_model_files(self, model_filename):
+            def download(name):
+                self.download_file_from_first_available([models.FILES[name][0]], str(MODELS / name))
+            if models.prepare(model_filename, MODELS, download):
+                return model_filename, "MDXC", model_filename, str(MODELS / model_filename), models.settings(model_filename)
+            return super().download_model_files(model_filename)
+
     mdxc_separator.tqdm, separator.tqdm = Bar, DownloadBar
-    return Separator(log_level=logging.ERROR, model_file_dir=str(MODELS), output_dir=str(folder), output_format="WAV",
+    return GardenSeparator(log_level=logging.ERROR, model_file_dir=str(MODELS), output_dir=str(folder), output_format="WAV",
                      normalization_threshold=1.0, use_soundfile=True)
 
 
@@ -76,6 +89,9 @@ def download_models(on_progress: Callable[[Stage, float], None]) -> None:
 def split_with_model(stage: Stage, source: Path, folder: Path, report: Report) -> dict[str, Path]:
     report("loading", 0)
     separator = _open_separator(folder, report)
+    if stage.key == "choir":
+        separator.download_model_files(stage.model)
+        return models.split_choir(MODELS / stage.model, source, folder, lambda fraction: report("splitting", fraction))
     separator.load_model(stage.model)
     # The files are named "<source>_(<stem>)_<model>.wav"
     files = [folder / Path(name).name for name in separator.separate(str(source))]
@@ -118,9 +134,12 @@ def _run_stage(song: Song, stage: Stage, splitter: Splitter, progress: Progress)
         obtained = splitter(stage, source, Path(temporary), progress)
         if missing := set(stage.outputs) - set(obtained):
             raise RuntimeError(f"the model {stage.model} did not return: {', '.join(sorted(missing))}")
+        sounds = {key: audio.read(obtained[stem]) for stem, key in stage.outputs.items()}
+        if stage.rest:
+            sounds[stage.rest] = audio.read(source) - sum(sounds.values())
         measures = {}
-        for stem, key in stage.outputs.items():
-            sound = audio.read(obtained[stem]) / HEADROOM
+        for key, sound in sounds.items():
+            sound /= HEADROOM
             audio.write(song.folder / TRACKS[key].file, sound)
             measures[key] = audio.measure(sound)
     song.add_tracks(measures)

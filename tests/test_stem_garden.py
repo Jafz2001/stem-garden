@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from stem_garden import audio, cli, engine, server, songs, system
-from stem_garden.stages import STAGES, TRACKS
+from stem_garden import audio, cli, engine, models, server, songs, system
+from stem_garden.stages import PARTS, STAGES, TRACKS, with_needed
 
 system.ensure_ffmpeg()
 
@@ -36,19 +36,19 @@ def tune(tmp_path):
 
 
 def share_out(stage, source, folder, report):
-    """Shares the source equally among the stems."""
+    """Shares the source equally among the stage's tracks."""
     sound, files = audio.read(source), {}
     report("loading", 0)
     for i, stem in enumerate(stage.outputs, 1):
         files[stem] = folder / f"{stem}.wav"
-        audio.write(files[stem], sound / len(stage.outputs))
+        audio.write(files[stem], sound / len(stage.tracks))
         report("splitting", i / len(stage.outputs))
     return files
 
 
-def split(tune, depth="drums"):
-    song = songs.create(tune, depth)
-    assert song.request(depth)
+def split(tune, *parts):
+    song = songs.create(tune)
+    assert song.request(parts or PARTS)
     engine.split(song, splitter=share_out)
     return songs.find(song.id)
 
@@ -60,38 +60,50 @@ def test_splits_everything_and_keeps_the_level(tune):
     original = audio.read(tune)
     for stage in STAGES:
         source = audio.read(song.file(stage.source)) if stage.source else original
-        assert np.allclose(sum(audio.read(song.file(k)) for k in stage.outputs.values()), source, atol=1e-4)
+        assert np.allclose(sum(audio.read(song.file(k)) for k in stage.tracks), source, atol=1e-4)
     assert not song.original.exists() and not list(song.folder.glob(f"{songs.WORK}*"))
 
 
 def test_progress_only_rises_and_reaches_the_end(tune):
-    song, seen = songs.create(tune, "drums"), []
-    song.request("drums")
+    song, seen = songs.create(tune), []
+    song.request(PARTS)
     engine.split(song, seen.append, share_out)
     totals = [p["total"] for p in seen]
     assert totals == sorted(totals) and totals[-1] == 1
     assert {p["stage"] for p in seen} == {s.key for s in STAGES}
 
 
-def test_going_deeper_only_does_what_is_missing(tune):
+def test_a_part_brings_the_ones_it_comes_from():
+    assert with_needed(["drums"]) == ["vocals", "instruments", "percussion", "drums"]
+    assert with_needed(["backing"]) == ["vocals", "backing"]
+    with pytest.raises(ValueError, match="unknown part: whistle"):
+        with_needed(["whistle"])
+
+
+def test_every_instrument_of_a_cut_reaches_its_stage():
+    for stage in STAGES:
+        assert models.CUTS.get(stage.model, list(stage.outputs)) == list(stage.outputs)
+
+
+def test_asking_for_more_only_does_what_is_missing(tune):
     song, used = split(tune, "vocals"), []
-    assert song.request("instruments")
+    assert song.request(["backing"])
     engine.split(song, splitter=lambda stage, *rest: used.append(stage.key) or share_out(stage, *rest))
-    assert used == ["instruments"]
-    assert not song.request("vocals") and song.data["depth"] == "instruments"
+    assert used == ["backing"]
+    assert not song.request(["vocals"]) and song.data["parts"] == ["vocals", "backing"]
 
 
 def test_same_file_is_not_repeated_but_another_with_the_same_name_is_kept(tune, tmp_path):
-    first = songs.create(tune, "vocals")
-    assert songs.create(tune, "vocals").id == first.id
+    first = songs.create(tune)
+    assert songs.create(tune).id == first.id
     another = tmp_path / "another" / tune.name
     another.parent.mkdir()
     sf.write(another, np.zeros((1000, 2)), audio.SAMPLE_RATE)
-    assert songs.create(another, "vocals").id == "Tune (2)"
+    assert songs.create(another).id == "Tune (2)"
 
 
 def test_asking_for_the_process_does_not_prevent_claiming(tune):
-    song = songs.create(tune, "vocals")
+    song = songs.create(tune)
     with song.claim():
         assert song.process() == os.getpid()
     with (song.folder / ".process").open() as query:
@@ -103,11 +115,11 @@ def test_asking_for_the_process_does_not_prevent_claiming(tune):
 
 
 def test_cancelling_keeps_the_finished_tracks(tune):
-    song = songs.create(tune, "drums")
-    song.request("drums")
+    song = songs.create(tune)
+    song.request(PARTS)
 
     def cancelled_in_the_second(stage, *rest):
-        if stage.key == "instruments":
+        if stage.key == "backing":
             raise KeyboardInterrupt
         return share_out(stage, *rest)
     with pytest.raises(KeyboardInterrupt):
@@ -117,8 +129,8 @@ def test_cancelling_keeps_the_finished_tracks(tune):
 
 
 def test_cancelling_stops_the_process_and_cleans_up(tune, output):
-    song = songs.create(tune, "vocals")
-    song.request("vocals")
+    song = songs.create(tune)
+    song.request(["vocals"])
     (song.folder / ".process").write_text("999999")  # from a process that died abruptly
     program = ("import sys, time; from stem_garden import cli, engine; sys.argv = ['stem-garden', 'resume', 'Tune'];"
                "engine.split.__defaults__ = (print, lambda *_: time.sleep(60)); cli.main()")
@@ -138,7 +150,7 @@ def test_cancelling_stops_the_process_and_cleans_up(tune, output):
 
 
 def test_reading_the_record_while_it_is_written(tune):
-    song = songs.create(tune, "vocals")
+    song = songs.create(tune)
     writer = threading.Thread(target=lambda: [song.save(progress=i) for i in range(300)])
     writer.start()
     while writer.is_alive():
@@ -150,25 +162,25 @@ def test_a_file_without_audio_leaves_no_folder(tmp_path, output):
     wrong = tmp_path / "note.txt"
     wrong.write_text("año", encoding="utf-8")
     with pytest.raises(ValueError, match="could not read"):
-        songs.create(wrong, "vocals")
+        songs.create(wrong)
     assert not list(output.iterdir())
 
 
 def test_a_model_error_is_recorded_and_can_be_resumed(tune):
-    song = songs.create(tune, "vocals")
-    song.request("vocals")
+    song = songs.create(tune)
+    song.request(["vocals"])
     with pytest.raises(RuntimeError):
         engine.split(song, splitter=lambda *_: {})
     song = songs.find(song.id)
     assert song.data["state"] == "error" and "did not return" in song.data["error"]
-    assert song.request("vocals")
+    assert song.request(["vocals"])
     engine.split(song, splitter=share_out)
     assert song.data["state"] == "done"
 
 
 def test_a_dead_process_is_noticed(tune):
-    song = songs.create(tune, "vocals")
-    song.request("vocals")
+    song = songs.create(tune)
+    song.request(["vocals"])
     song.save(state="splitting", requested=time.time() - 2 * songs.STARTUP)
     assert songs.find(song.id).data["state"] == "error"
     with song.claim():
@@ -179,7 +191,7 @@ def test_a_dead_process_is_noticed(tune):
 
 def test_splitting_as_json_and_the_errors(tune, monkeypatch, capsys):
     monkeypatch.setattr(engine.split, "__defaults__", (engine.split.__defaults__[0], share_out))
-    monkeypatch.setattr("sys.argv", ["stem-garden", "split", str(tune), "--depth", "vocals", "--json"])
+    monkeypatch.setattr("sys.argv", ["stem-garden", "split", str(tune), "--parts", "vocals", "--json"])
     cli.main()
     events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert events[0]["event"] == "progress" and events[-1]["event"] == "done"
@@ -207,7 +219,7 @@ def web(monkeypatch):
 
 
 def test_the_web_from_start_to_finish(web, tune):
-    status, body, _ = web("POST", f"/api/songs?depth=drums&name={quote('Canción ñ.wav')}", tune.read_bytes())
+    status, body, _ = web("POST", f"/api/songs?parts=drums,backing&name={quote('Canción ñ.wav')}", tune.read_bytes())
     assert status == 200 and json.loads(body)["id"] == "Canción ñ"
     route = f"/api/songs/{quote('Canción ñ')}"
     assert json.loads(web("GET", "/api/songs")[1])[0]["state"] == "done"

@@ -1,1 +1,1 @@
-"""Separa canciones en pistas con modelos RoFormer, desde la web o la terminal."""
+"""Splits songs into tracks with neural networks, from a web page or the terminal."""

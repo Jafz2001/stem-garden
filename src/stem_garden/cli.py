@@ -7,7 +7,7 @@ import warnings
 from pathlib import Path
 
 from stem_garden import engine, songs, system
-from stem_garden.stages import DEPTHS
+from stem_garden.stages import PARTS, with_needed
 
 WIDTH = 28
 PHASES = {"loading": "loading the model", "downloading": "downloading the model (first time only)", "splitting": ""}
@@ -54,8 +54,8 @@ def _show(song: songs.Song, as_json: bool) -> None:
 
 def split_songs(args) -> None:
     for path in args.songs:
-        song = songs.create(path, args.depth)
-        if song.request(args.depth):
+        song = songs.create(path)
+        if song.request(args.parts):
             _split_and_report(song, args.json)
         elif song.active:
             raise ValueError(f"“{song.id}” is already being split")
@@ -72,7 +72,7 @@ def list_songs(args) -> None:
     for song in songs.everything():
         if args.json:
             summary = song.summary()
-            _line({k: summary[k] for k in ("id", "state", "depth", "duration", "progress", "error", "folder")})
+            _line({k: summary[k] for k in ("id", "state", "parts", "duration", "progress", "error", "folder")})
         else:
             progress = song.data["progress"]
             amount = format(progress["total"], ".0%") if progress else ""
@@ -116,12 +116,13 @@ def _parser() -> argparse.ArgumentParser:
 
     c = command("split", split_songs, "Split one or more songs and wait until they are done")
     c.add_argument("songs", nargs="+", type=Path)
-    c.add_argument("--depth", choices=DEPTHS, default="instruments", help="how far to go (default: instruments)")
+    c.add_argument("--parts", type=lambda text: with_needed(text.split(",")), default=PARTS,
+                   help=f"what to get, separated by commas: {','.join(PARTS)} (default: everything)")
     command("list", list_songs, "Saved songs and their state")
     command("show", show, "The tracks of a song").add_argument("song")
     command("cancel", cancel, "Stop a running split", ()).add_argument("song")
     command("resume", resume, "Continue a waiting song (used by the page)", ()).add_argument("song")
-    command("models", download_models, "Download the missing models, about 2 GB in total", ())
+    command("models", download_models, "Download the missing models, about 1.5 GB in total", ())
     c = command("open", open_page, "Open the page in the browser", ())
     c.add_argument("--port", type=int, default=8745)
     c.add_argument("--no-browser", dest="browser", action="store_false")

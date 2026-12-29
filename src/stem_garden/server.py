@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from stem_garden import audio, songs, system
-from stem_garden.stages import DEPTHS, STAGES, TRACKS
+from stem_garden.stages import STAGES, TRACKS, with_needed
 
 PAGES = {file.name: file for file in (Path(__file__).parent / "web").iterdir()}  # nothing else is served
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
@@ -24,12 +24,6 @@ LONGEST_CHUNK = 30 * audio.SAMPLE_RATE
 def _resume(song: songs.Song) -> None:
     job = system.launch([sys.executable, "-m", "stem_garden", "resume", song.id])
     threading.Thread(target=job.wait, daemon=True).start()
-
-
-def _depth(text: str) -> str:
-    if text not in DEPTHS:
-        raise ValueError(f"unknown depth: {text}")
-    return text
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -63,7 +57,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def start(self):
         self._json({
-            "stages": [{"key": s.key, "name": s.name, "source": s.source, "tracks": list(s.outputs.values())} for s in STAGES],
+            "stages": [{"key": s.key, "name": s.name, "source": s.source, "tracks": s.tracks} for s in STAGES],
             "tracks": {k: {"name": t.name, "parent": t.parent} for k, t in TRACKS.items()},
             "sampleRate": audio.SAMPLE_RATE,
         })
@@ -73,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def upload(self):
         """The body is the file as is."""
-        depth = _depth(self.query["depth"])
+        parts = self._parts()
         name = Path(self.query["name"]).name
         with tempfile.TemporaryDirectory() as temporary:
             uploaded = Path(temporary) / f"upload{Path(name).suffix}"
@@ -84,14 +78,17 @@ class Handler(BaseHTTPRequestHandler):
                     missing -= len(chunk)
             if missing:
                 raise ValueError("the upload was cut off")
-            song = songs.create(uploaded, depth, Path(name).stem)
-        self._request(song, depth)
+            song = songs.create(uploaded, Path(name).stem)
+        self._request(song, parts)
 
     def resume(self, song):
-        self._request(song, _depth(self.query["depth"]))
+        self._request(song, self._parts())
 
-    def _request(self, song, depth):
-        if song.request(depth):
+    def _parts(self):
+        return with_needed(self.query["parts"].split(","))
+
+    def _request(self, song, parts):
+        if song.request(parts):
             _resume(song)
         self._json(song.summary())
 

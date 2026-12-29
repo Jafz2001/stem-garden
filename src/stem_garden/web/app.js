@@ -6,16 +6,23 @@ import { Player } from './player.js';
 
 const $ = (id) => document.getElementById(id);
 const SILENCE = -60;  // dB: below this, the track is barely in the song
-const OPTIONS = {
-  vocals: ['Vocals and instrumental', 'For karaoke, or to lift the vocals.'],
-  instruments: ['Every instrument', 'Vocals, drums, bass, guitar, piano and other.'],
-  drums: ['The drum kit too', 'Also kick, snare, toms, hi-hat, ride and crash.'],
+const OPTIONS = {  // what each stage offers: when adding a song, and later on a finished one
+  vocals: ['Vocals and instrumental', 'Split the vocals'],
+  backing: ['Lead and backing vocals', 'Split lead and backing vocals'],
+  choir: ['Voices of the choir', 'Split the choir'],
+  instruments: ['Instruments', 'Split the instruments'],
+  guitars: ['Guitars', 'Split the guitars'],
+  sounds: ['Synth, organ, strings, wind', 'Split the other sounds'],
+  percussion: ['Percussion', 'Split the percussion'],
+  drums: ['Drum kit', 'Split the drum kit'],
 };
-const FURTHER = { vocals: ['instruments', 'Split the instruments'], instruments: ['drums', 'Split the drum kit'] };
+const PIECES = { vocals: 'the voices', backing: 'the choir', drums: 'the kit', guitar: 'the guitars', other: 'the sounds' };
+const THROUGH = ['instrumental', 'kit'];  // they give up their row to the tracks that come out of them
+const IN_BLOOM = 'c4e8d0f4b8dcf0c8e4bcecd4f8c0e0d8';  // the shape of a flower that has no song yet
 
 const { stages, tracks: CATALOG, sampleRate } = await read(['start']);
 const idInAddress = () => decodeURIComponent(location.hash.slice(1)) || null;
-let songs = [], toUpload = [], drawn, hideNotice, frame;
+let songs = [], toUpload = [], drawn, growing, hideNotice, frame;
 let current = idInAddress();
 let solo = null;  // the track heard on its own; null = all of them
 const opened = new Set(), uploads = new Map();
@@ -37,32 +44,52 @@ const attempt = (action) => (...args) => action(...args).catch(notify);
 
 // Which tracks are shown and which are heard
 
-const stagesOf = (s) => stages.slice(0, stages.findIndex((stage) => stage.key === s.depth) + 1);
+const stagesOf = (s) => stages.filter((stage) => s.parts.includes(stage.key));
 const isDone = (s, stage) => stage.tracks.every((key) => key in s.tracks);
-const kitOpen = (s) => opened.has(s.id);
+const isOpen = (s, key) => opened.has(`${key} ${s.id}`);
+
+/** The track whose row opens into this one: for the kick, the drums. */
+function holder(key) {
+  const { parent } = CATALOG[key];
+  return THROUGH.includes(parent) ? holder(parent) : parent;
+}
+/** The track and the ones that hold it, from the inside out. */
+const lineage = (key) => key ? [key, ...lineage(holder(key))] : [];
 
 function fractionOf(s, stage) {
   if (isDone(s, stage)) return 1;
   return s.progress?.stage === stage.key && s.progress.phase === 'splitting' ? s.progress.fraction : 0;
 }
 
-/** The tracks a song has or is about to have; `row` tells whether they take one. */
+/** The tracks a song has or is about to have. */
+const expected = (s) => new Set(isActive(s) ? stagesOf(s).flatMap((stage) => stage.tracks) : Object.keys(s.tracks));
+
+/** The ones in view; `row` tells whether they take one. */
 function tracksOf(s) {
-  const keys = new Set(isActive(s) ? stagesOf(s).flatMap((stage) => stage.tracks) : Object.keys(s.tracks));
+  const keys = expected(s), gives = new Set([...keys].map((key) => CATALOG[key].parent).filter((parent) => THROUGH.includes(parent)));
   return Object.keys(CATALOG)
-    .filter((key) => keys.has(key) && (CATALOG[key].parent !== 'drums' || kitOpen(s)))
-    .map((key) => ({ key, ...CATALOG[key], row: key !== 'instrumental' || !keys.has('drums'), ...s.tracks[key] }));
+    .filter((key) => keys.has(key) && lineage(key).slice(1).every((open) => isOpen(s, open)))
+    .map((key) => ({ key, ...CATALOG[key], row: !gives.has(key), ...s.tracks[key] }));
 }
 
-/** The track and, for a drum piece, the drums: hearing the open kit means hearing all its pieces. */
-const lineage = ({ key, parent }) => parent === 'drums' ? [key, parent] : [key];
-const isHeard = (track) => !solo || lineage(track).includes(solo);
+const isHeard = ({ key }) => !solo || lineage(key).includes(solo);
 
-/** The ones that add up to the song without repeating sounds: with the kit open, its pieces instead of the drums. */
-const sounding = (s) => tracksOf(s).filter(({ key, row }) => row && key in s.tracks && !(key === 'drums' && kitOpen(s)));
+/** The tracks that come out of this one, if they are all ready. */
+function pieces(s, key) {
+  const all = [...expected(s)].filter((piece) => holder(piece) === key);
+  return all.every((piece) => piece in s.tracks) ? all.filter((piece) => !all.some((other) => CATALOG[other].parent === piece)) : [];
+}
+
+/** What sounds for a track: itself or, if it is open, its pieces. Never both, so that nothing is heard twice. */
+function sounding(s, key) {
+  const inside = isOpen(s, key) ? pieces(s, key) : [];
+  return inside.length ? inside.flatMap((piece) => sounding(s, piece)) : [key];
+}
+const heard = (s) => solo ? sounding(s, solo)
+  : tracksOf(s).filter(({ key, row }) => row && !holder(key) && key in s.tracks).flatMap(({ key }) => sounding(s, key));
 
 function showWhatIsHeard(s) {
-  player.hear(sounding(s).filter(isHeard).map((track) => track.key));
+  player.hear(heard(s));
   for (const track of tracksOf(s).filter((t) => t.row)) rowOf(track.key).classList.toggle('muted', !isHeard(track));
   drawPlant();
   showTransport();
@@ -76,9 +103,9 @@ function listen(s, key) {
   player.play();
 }
 
-function toggleKit(s) {
-  if (!opened.delete(s.id)) opened.add(s.id);
-  if (CATALOG[solo]?.parent === 'drums') solo = 'drums';
+function togglePieces(s, key) {
+  if (!opened.delete(`${key} ${s.id}`)) opened.add(`${key} ${s.id}`);
+  if (lineage(solo).includes(key)) solo = key;
   draw();
 }
 
@@ -92,15 +119,15 @@ function choose(id) {
 
 const rowOf = (key) => document.querySelector(`.track[data-track=${key}]`);
 
-function row(s, { key, name, parent, level, shape }) {
+function row(s, { key, name, level, shape }) {
   const ready = shape !== undefined, label = `Hear only ${name.toLowerCase()}`;
-  const classes = ['track', parent === 'drums' && 'piece', !ready && 'growing'].filter(Boolean).join(' ');
+  const classes = ['track', holder(key) && 'piece', !ready && 'growing'].filter(Boolean).join(' ');
   const jump = ({ offsetX, currentTarget }) => player.seek(s.duration * offsetX / currentTarget.clientWidth);
   return h('li', { class: classes, data: { track: key } },
     h('button', { type: 'button', class: 'listen', disabled: !ready, title: label, 'aria-label': label, onclick: () => listen(s, key) },
       flower(key, shape ?? s.shape, ready)),
     h('div', { class: 'name' }, h('strong', {}, name), level < SILENCE && h('small', {}, 'Barely in this song'),
-      key === 'drums' && s.tracks.kick && button(kitOpen(s) ? 'Close the kit' : 'Open the kit', () => toggleKit(s), 'link')),
+      pieces(s, key).length > 0 && button(`${isOpen(s, key) ? 'Close' : 'Open'} ${PIECES[key]}`, () => togglePieces(s, key), 'link')),
     ready ? h('div', { class: 'sound', onclick: jump }, waveform(shape))
       : h('div', { class: 'sound' }, waveform(s.shape, 'backdrop'), waveform(s.shape, 'filled')),
     !ready && h('output', { class: 'amount' }));
@@ -120,10 +147,11 @@ function status(s) {
   if (s.state !== 'done') {
     return h('section', { class: 'status problem' },
       h('p', {}, s.state === 'error' ? `It did not finish: ${s.error}.` : 'You cancelled it before it finished.'),
-      button('Keep splitting', request('resume', { depth: s.depth }), 'primary'));
+      button('Keep splitting', request('resume', { parts: s.parts }), 'primary'));
   }
-  const [depth, text] = FURTHER[s.depth] ?? [];
-  return depth && h('section', { class: 'status' }, button(text, request('resume', { depth })));
+  const possible = stages.filter((stage) => !isDone(s, stage) && stage.source in s.tracks);
+  return possible.length && h('section', { class: 'status further' },
+    possible.map(({ key }) => button(OPTIONS[key][1], request('resume', { parts: key }))));
 }
 
 const remove = (s) => attempt(async () => {
@@ -138,7 +166,7 @@ const showFolder = (s) => attempt(() => send('POST', ['songs', s.id, 'folder']))
 
 const empty = () => h('section', { class: 'empty' }, h('h2', {}, 'Drop a song here'),
   h('p', {}, 'It grows like a plant: the vocals and instruments branch out of the song, and each one opens its flower when it is ready.'),
-  button('Choose a file', () => $('files').click(), 'primary'));
+  button('Choose a song', () => ask(), 'primary'));
 
 function garden(s) {
   const root = h('button', { type: 'button', id: 'root', disabled: isActive(s), title: 'Hear everything', 'aria-label': 'Hear everything',
@@ -154,7 +182,6 @@ function draw() {
     $('song').replaceChildren(empty());
     return showTransport();
   }
-  if (isActive(s) && s.depth === 'drums') opened.add(s.id);
   const hasTracks = tracksOf(s).length > 0;
   $('song').replaceChildren(
     h('header', { class: 'title' }, h('h2', {}, s.name), button('Delete', remove(s), 'link'),
@@ -166,7 +193,7 @@ function draw() {
     player.pause();
     solo = null;
   }
-  player.load(s, Object.keys(s.tracks).filter((key) => key !== 'instrumental' || !s.tracks.drums));
+  player.load(s, Object.keys(s.tracks).filter((key) => !THROUGH.includes(key) || pieces(s, key).length === 0));
   showWhatIsHeard(s);
   if (isActive(s)) showProgress(s);
 }
@@ -246,15 +273,15 @@ function move() {
   if (player.playing) frame = requestAnimationFrame(move);
 }
 
-/** A flower beats with its track; the open kit's, with the loudest of its pieces. */
-const beat = (s, key) => Math.max(...sounding(s).filter((t) => lineage(t).includes(key)).map((t) => player.level(t.key)), 0);
+/** A flower beats with its track; an open one, with the loudest of its pieces. */
+const beat = (s, key) => Math.max(...heard(s).filter((track) => lineage(track).includes(key)).map((track) => player.level(track)), 0);
 
 const togglePlay = () => player.playing ? player.pause() : player.play();
 
 // Saved songs
 
-const mainTracks = (s) => Object.entries(s.tracks).filter(([key, { parent, level }]) =>
-  !['instrumental', 'bleed'].includes(key) && parent !== 'drums' && level > SILENCE);
+const mainTracks = (s) => Object.entries(s.tracks).filter(([key, { level }]) =>
+  !['instrumental', 'bleed'].includes(key) && !holder(key) && level > SILENCE);
 
 const bouquet = (tracks) => h('span', { class: 'bouquet' },
   tracks.map(([key, { shape }]) => h('span', { data: { track: key } }, flower(key, shape))));
@@ -272,18 +299,48 @@ function showLibrary() {
 
 // Adding songs
 
-function ask(files) {
+/** Opens the question, or updates it with the songs just chosen. */
+function ask(files = []) {
   toUpload = [...files];
-  if (!toUpload.length) return;
-  $('chosen').textContent = toUpload.map((file) => file.name).join(', ');
+  const names = toUpload.map((file) => file.name).join(', ');
+  $('seed').classList.toggle('planted', toUpload.length > 0);
+  $('chosen').textContent = names || 'Drop a song here';
+  $('hint').textContent = names ? 'Click to choose another' : 'or click to look for it on your computer';
+  $('go').disabled = !toUpload.length;
+  if ($('ask').open) return;
   $('ask').returnValue = '';
   $('ask').showModal();
 }
 
-const split = attempt(async (file, depth) => {
+/** Each part goes with the ones it comes from, and without them it goes too. */
+function matchParts({ target }) {
+  const box = (key) => $('parts').querySelector(`[value=${key}]`);
+  for (const stage of target.checked ? stages.toReversed() : stages) {
+    const base = stages.find((other) => other.tracks.includes(stage.source));
+    if (!base) continue;
+    if (target.checked && box(stage.key).checked) box(base.key).checked = true;
+    if (!target.checked && !box(base.key).checked) box(stage.key).checked = false;
+  }
+  showChoice();
+}
+
+const boxes = () => [...$('parts').querySelectorAll('input:enabled')];
+const allChosen = () => boxes().every((box) => box.checked);
+
+function showChoice() {
+  $('all').textContent = allChosen() ? 'Only the vocals' : 'Everything';
+}
+
+const bed = ({ key, source, tracks }) => h('label', {},
+  h('input', { type: 'checkbox', name: 'parts', value: key, checked: true, disabled: !source }),  // the first is always needed
+  h('strong', {}, OPTIONS[key][0]),
+  h('span', { class: 'flowers' }, tracks.filter((track) => track !== 'kit' && track !== 'bleed').map((track) =>
+    h('span', { data: { track } }, flower(track, IN_BLOOM), h('small', {}, CATALOG[track].name)))));
+
+const split = attempt(async (file, parts) => {
   uploads.set(file.name, 0);
   try {
-    const added = await upload(file, depth, (amount) => { uploads.set(file.name, amount); showLibrary(); });
+    const added = await upload(file, parts, (amount) => { uploads.set(file.name, amount); showLibrary(); });
     choose(added.id);
   } finally {
     uploads.delete(file.name);
@@ -293,13 +350,23 @@ const split = attempt(async (file, depth) => {
 
 // Updates
 
-const signature = (s) => JSON.stringify([s.id, s.state, s.depth, Object.keys(s.tracks), kitOpen(s)]);
+const signature = (s) => JSON.stringify([s.id, s.state, s.parts, Object.keys(s.tracks), s.progress?.stage]);
+
+/** Keeps in view the branch being split. */
+function openWhatGrows(s) {
+  const stage = stages.find(({ key }) => key === s.progress?.stage), now = `${s.id} ${stage?.key}`;
+  if (!stage || growing === now) return;
+  growing = now;
+  for (const key in PIECES) opened.delete(`${key} ${s.id}`);
+  for (const key of lineage(stage.tracks[0]).slice(1)) opened.add(`${key} ${s.id}`);
+}
 
 async function refresh() {
   songs = await read(['songs']);
   if (!currentSong()) choose(songs[0]?.id ?? null);
   showLibrary();
   const s = currentSong();
+  if (s && isActive(s)) openWhatGrows(s);
   if ((s ? signature(s) : '') !== drawn) draw();
   else if (s && isActive(s)) showProgress(s);
 }
@@ -312,15 +379,21 @@ async function watch() {
 $('play').append(playSign());
 $('play').onclick = togglePlay;
 $('position').oninput = (e) => player.seek(Number(e.target.value));
-$('add').onclick = () => $('files').click();
+$('add').onclick = () => ask();
+$('seed').onclick = () => $('files').click();
 $('files').onchange = (e) => { ask(e.target.files); e.target.value = ''; };
-$('depths').append(...stages.map(({ key }) => h('label', {},
-  h('input', { type: 'radio', name: 'depth', value: key, checked: key === 'instruments' }),
-  h('strong', {}, OPTIONS[key][0]), h('small', {}, OPTIONS[key][1]))));
+$('parts').append(...stages.map(bed));
+$('parts').onchange = matchParts;
+$('all').onclick = () => {
+  const everything = !allChosen();
+  boxes().forEach((box) => { box.checked = everything; });
+  showChoice();
+};
+showChoice();
 $('ask').onclose = () => {
   if ($('ask').returnValue !== 'split') return;
-  const depth = new FormData($('ask').querySelector('form')).get('depth');
-  toUpload.forEach((file) => split(file, depth));
+  const parts = [...$('parts').querySelectorAll(':checked')].map((box) => box.value);
+  toUpload.forEach((file) => split(file, parts));
 };
 addEventListener('hashchange', () => { choose(idInAddress()); showLibrary(); draw(); });
 addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });

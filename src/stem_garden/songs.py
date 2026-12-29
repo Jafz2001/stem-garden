@@ -9,11 +9,12 @@ import os
 import re
 import shutil
 import time
+from collections.abc import Iterable
 from contextlib import contextmanager
 from pathlib import Path
 
 from stem_garden import audio, system
-from stem_garden.stages import DEPTHS, TRACKS, stages_to
+from stem_garden.stages import STAGES, TRACKS, with_needed
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = Path(os.environ.get("STEM_GARDEN_MODELS", ROOT / "models"))
@@ -95,13 +96,13 @@ class Song:
         self.save(tracks={k: every[k] for k in TRACKS if k in every})
 
     def pending(self) -> list:
-        return [s for s in stages_to(self.data["depth"]) if not set(s.outputs.values()) <= set(self.data["tracks"])]
+        return [s for s in STAGES if s.key in self.data["parts"] and not set(s.tracks) <= set(self.data["tracks"])]
 
-    def request(self, depth: str) -> bool:
-        """Leaves the song waiting if it lacks anything to reach `depth`. Never lowers what was already requested."""
+    def request(self, parts: Iterable[str]) -> bool:
+        """Leaves the song waiting if it lacks any of these parts. They add to the ones already requested."""
         if self.active:
             return False
-        self.data["depth"] = max(self.data["depth"], depth, key=DEPTHS.index)
+        self.data["parts"] = with_needed([*self.data["parts"], *parts])
         missing = bool(self.pending())
         self.save(state="waiting" if missing else "done", error=None, progress=None, requested=time.time())
         return missing
@@ -139,7 +140,7 @@ def _write(folder: Path, data: dict) -> None:
     system.insist(temporary.replace, folder / RECORD)
 
 
-def create(source: Path, depth: str, name: str | None = None) -> Song:
+def create(source: Path, name: str | None = None) -> Song:
     """Registers a song. If the same file was already there, returns the existing one."""
     source = Path(source)
     if not source.is_file():
@@ -159,7 +160,7 @@ def create(source: Path, depth: str, name: str | None = None) -> Song:
         sound = audio.read(original)
         _write(folder, {
             "name": name, "duration": round(len(sound) / audio.SAMPLE_RATE, 2), "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "fingerprint": fingerprint, "depth": depth, "state": "new", "error": None, "progress": None, "requested": 0,
+            "fingerprint": fingerprint, "parts": [], "state": "new", "error": None, "progress": None, "requested": 0,
             "shape": audio.measure(sound)["shape"], "tracks": {},
         })
     except BaseException:

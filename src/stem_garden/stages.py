@@ -1,4 +1,5 @@
 """What gets split, in which order and with which model. Everything else derives from these tables."""
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 
@@ -18,35 +19,71 @@ class Stage:
     source: str | None        # track that gets split; None = the song
     outputs: dict[str, str]   # name the model gives it -> track key
     weight: float             # share of the total time, measured on an RTX 3060
+    rest: str | None = None   # track for what the model leaves out of the source
+
+    @property
+    def tracks(self) -> tuple[str, ...]:
+        return *self.outputs.values(), *([self.rest] if self.rest else [])
 
 
 TRACKS = {t.key: t for t in (
     Track("vocals", "Vocals", "01 Vocals.wav"),
+    Track("lead", "Lead vocals", "13 Vocals - Lead.wav", "vocals"),
+    Track("backing", "Backing vocals", "14 Vocals - Backing.wav", "vocals"),
+    Track("soprano", "Soprano", "15 Backing - Soprano.wav", "backing"),
+    Track("alto", "Alto", "16 Backing - Alto.wav", "backing"),
+    Track("tenor", "Tenor", "17 Backing - Tenor.wav", "backing"),
+    Track("low", "Bass voice", "18 Backing - Bass voice.wav", "backing"),
     Track("instrumental", "Instrumental", "00 Instrumental.wav"),
     Track("drums", "Drums", "02 Drums.wav", "instrumental"),
-    Track("kick", "Kick", "07 Drums - Kick.wav", "drums"),
-    Track("snare", "Snare", "08 Drums - Snare.wav", "drums"),
-    Track("toms", "Toms", "09 Drums - Toms.wav", "drums"),
-    Track("hihat", "Hi-hat", "10 Drums - HiHat.wav", "drums"),
-    Track("ride", "Ride", "11 Drums - Ride.wav", "drums"),
-    Track("crash", "Crash", "12 Drums - Crash.wav", "drums"),
+    Track("kit", "Drum kit", "19 Drums - Kit.wav", "drums"),
+    Track("kick", "Kick", "07 Drums - Kick.wav", "kit"),
+    Track("snare", "Snare", "08 Drums - Snare.wav", "kit"),
+    Track("toms", "Toms", "09 Drums - Toms.wav", "kit"),
+    Track("hihat", "Hi-hat", "10 Drums - HiHat.wav", "kit"),
+    Track("ride", "Ride", "11 Drums - Ride.wav", "kit"),
+    Track("crash", "Crash", "12 Drums - Crash.wav", "kit"),
+    Track("percussion", "Percussion", "20 Drums - Percussion.wav", "drums"),
     Track("bass", "Bass", "03 Bass.wav", "instrumental"),
     Track("guitar", "Guitar", "04 Guitar.wav", "instrumental"),
+    Track("electric", "Electric guitar", "21 Guitar - Electric.wav", "guitar"),
+    Track("acoustic", "Acoustic guitar", "22 Guitar - Acoustic.wav", "guitar"),
     Track("piano", "Piano", "05 Piano.wav", "instrumental"),
     Track("other", "Other", "06 Other.wav", "instrumental"),
+    Track("synth", "Synth", "23 Other - Synth.wav", "other"),
+    Track("organ", "Organ", "24 Other - Organ.wav", "other"),
+    Track("strings", "Strings", "25 Other - Strings.wav", "other"),
+    Track("wind", "Wind", "26 Other - Wind.wav", "other"),
+    Track("rest", "The rest", "27 Other - The rest.wav", "other"),
     Track("bleed", "Vocal bleed", "99 Vocal bleed in instrumental.wav", "instrumental"),
 )}
 
 STAGES = (
-    Stage("vocals", "Vocals and instrumental", "vocals_mel_band_roformer.ckpt", None,
-          {"vocals": "vocals", "other": "instrumental"}, 0.3),
+    Stage("vocals", "Vocals", "bs_roformer_ft1_anvuew_sdr_12.55.ckpt", None,
+          {"vocals": "vocals", "instrument": "instrumental"}, 0.2),
+    Stage("backing", "Backing", "bs_roformer_karaoke_anvuew.ckpt", "vocals",
+          {"vocals": "lead", "instrumental": "backing"}, 0.2),
+    Stage("choir", "Choir", "scnet_choir.ckpt", "backing",
+          {"soprano": "soprano", "alto": "alto", "tenor": "tenor", "bass": "low"}, 0.05),
     Stage("instruments", "Instruments", "BS-Roformer-SW.ckpt", "instrumental",
-          {"drums": "drums", "bass": "bass", "guitar": "guitar", "piano": "piano", "other": "other", "vocals": "bleed"}, 0.5),
-    Stage("drums", "Drum pieces", "MDX23C-DrumSep-aufr33-jarredou.ckpt", "drums",
-          {"kick": "kick", "snare": "snare", "toms": "toms", "hh": "hihat", "ride": "ride", "crash": "crash"}, 0.2),
+          {"drums": "drums", "bass": "bass", "guitar": "guitar", "piano": "piano", "other": "other", "vocals": "bleed"}, 0.15),
+    Stage("guitars", "Guitars", "bs_roformer_mega_guitars.ckpt", "guitar",
+          {"electric-guitar": "electric", "acoustic-guitar": "acoustic"}, 0.1),
+    Stage("sounds", "Sounds", "bs_roformer_mega_sounds.ckpt", "other",
+          {"synth": "synth", "organ": "organ", "bowed_strings": "strings", "wind": "wind"}, 0.1, rest="rest"),
+    Stage("percussion", "Percussion", "bs_roformer_mega_percussion.ckpt", "drums", {"percussion": "percussion"}, 0.1, rest="kit"),
+    Stage("drums", "Drum kit", "MDX23C-DrumSep-aufr33-jarredou.ckpt", "kit",
+          {"kick": "kick", "snare": "snare", "toms": "toms", "hh": "hihat", "ride": "ride", "crash": "crash"}, 0.1),
 )
-DEPTHS = tuple(s.key for s in STAGES)
+PARTS = tuple(s.key for s in STAGES)  # what can be asked for: the tracks of each stage
 
 
-def stages_to(depth: str) -> tuple[Stage, ...]:
-    return STAGES[:DEPTHS.index(depth) + 1]
+def with_needed(parts: Iterable[str]) -> list[str]:
+    """These parts and the ones they come from, in the order they are split."""
+    needed = set(parts)
+    if unknown := needed - set(PARTS):
+        raise ValueError(f"unknown part: {', '.join(sorted(unknown))}; there are: {', '.join(PARTS)}")
+    for stage in reversed(STAGES):
+        if stage.key in needed:
+            needed.update(s.key for s in STAGES if stage.source in s.tracks)
+    return [key for key in PARTS if key in needed]

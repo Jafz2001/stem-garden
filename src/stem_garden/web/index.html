@@ -26,12 +26,15 @@
 <input type="file" id="files" accept="audio/*,video/*" multiple hidden>
 <dialog id="ask" aria-labelledby="question">
   <form method="dialog">
-    <h2 id="question">How far should we split it?</h2>
-    <p id="chosen"></p>
-    <fieldset id="depths"></fieldset>
+    <button type="button" id="seed"><i></i><strong id="chosen"></strong><small id="hint"></small></button>
+    <header>
+      <h2 id="question">What should bloom?</h2>
+      <button type="button" class="link" id="all"></button>
+    </header>
+    <fieldset id="parts"></fieldset>
     <div class="buttons">
       <button value="">Back</button>
-      <button value="split" class="primary">Split</button>
+      <button value="split" class="primary" id="go">Split</button>
     </div>
   </form>
 </dialog>

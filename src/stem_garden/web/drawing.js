@@ -1,7 +1,8 @@
 // The shapes: flowers, waveforms and stems. A flower is the song going round once: each petal shows
 // how loud that track is in that part, starting from the top.
 const PETALS = { vocals: 9, instrumental: 14, drums: 12, bass: 6, guitar: 11, piano: 16, other: 8, bleed: 5,
-  kick: 5, snare: 7, toms: 6, hihat: 13, ride: 10, crash: 9 };
+  lead: 9, backing: 12, soprano: 14, alto: 10, tenor: 8, low: 6, electric: 7, acoustic: 13,
+  synth: 10, organ: 15, strings: 12, wind: 7, rest: 5, percussion: 8, kit: 12, kick: 5, snare: 7, toms: 6, hihat: 13, ride: 10, crash: 9 };
 
 export const svg = (name, attributes = {}, children = []) => {
   const node = document.createElementNS('http://www.w3.org/2000/svg', name);
@@ -54,7 +55,7 @@ function stem(from, to, thickness, growth, hushed = false) {
   return [svg('path', { d, class: 'path' }), alive];
 }
 
-const FORKS = { null: .34, instrumental: .54, drums: .82 };  // where each fork opens, 0 to 1
+const FORKS = { null: .34, instrumental: .54 }, PIECES = .8, INNER = .9;  // where each fork opens, 0 to 1
 
 /** Draws the plant and returns the height of the root. `nodes` are {key, parent, y, level, hushed}, with a null `y` when the
  *  track is not in view; `growth(parent)` tells, 0 to 1, how far the branches that leave `parent` have grown. */
@@ -67,17 +68,17 @@ export function plant(canvas, nodes, growth) {
   const thickness = (level) => Math.min(11, Math.max(2.5, 13 + level / 4));
   const trunk = [width * FORKS.null, middle(branchesOf(null))];
   const parts = stem([0, trunk[1]], trunk, 13, 1);
-  const branch = (key, fork) => {
+  const branch = (key, fork, depth = 0) => {
     for (const n of branchesOf(key)) {
       const end = [width, n.y], grown = growth(key);
       if (!branchesOf(n.key).length) {
-        parts.push(...stem(fork, end, key === 'drums' ? 3 : thickness(n.level), grown, n.hushed));
+        parts.push(...stem(fork, end, depth ? 3 : thickness(n.level), grown, n.hushed));
         continue;
       }
-      const next = [width * FORKS[n.key], heightOf(n)];
+      const next = [width * (FORKS[n.key] ?? (depth ? INNER : PIECES)), heightOf(n)];
       parts.push(...stem(fork, next, 8, grown, n.hushed));
       if (n.y !== null) parts.push(...stem(next, end, thickness(n.level), grown, n.hushed));
-      branch(n.key, next);
+      branch(n.key, next, n.key in FORKS ? 0 : depth + 1);
     }
   };
   branch(null, trunk);

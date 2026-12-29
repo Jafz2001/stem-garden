@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "stem-garden"
 version = "1.0.0"
-description = "Splits songs into vocals, instruments and drum pieces, from a web page or the terminal"
+description = "Splits songs into lead and backing vocals, instruments and drum pieces, from a web page or the terminal"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -23,7 +23,7 @@ stem-garden = "stem_garden.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-stem_garden = ["web/*"]
+stem_garden = ["web/*", "scnet/LICENSE"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -32,6 +32,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 130
 src = ["src"]
+extend-exclude = ["src/stem_garden/scnet"]  # copied unchanged
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]

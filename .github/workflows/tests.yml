@@ -34,4 +34,4 @@ jobs:
       - name: Split with the models
         run: |
           ${{ matrix.python }} tests/tone.py "Canción ñ.wav"
-          ${{ matrix.stems }} split "Canción ñ.wav" --depth drums --json
+          ${{ matrix.stems }} split "Canción ñ.wav" --json
