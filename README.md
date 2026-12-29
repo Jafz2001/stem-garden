@@ -4,7 +4,7 @@ Splits a song into up to 37 tracks: lead and backing vocals, drums and each piec
 percussion, bass, electric and acoustic guitar, piano, synth, organ, strings, wind and more. It runs entirely on your computer,
 from a web page or from the terminal.
 
-![The song grows like a plant and each instrument opens its own flower](docs/venice-queen.png)
+![The song grows like a plant and each instrument opens its own flower](docs/song.png)
 
 A stem is also part of a plant: the song grows and branches while it is being separated, and that growth is the progress
 bar. Each flower takes its shape from the loudness of its track, so every song gives a different bouquet.
