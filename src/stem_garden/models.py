@@ -1,6 +1,6 @@
 """The models that audio-separator does not have: where they come from and how they are prepared."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 _HUB = "https://huggingface.co"
@@ -20,6 +20,10 @@ FILES = {  # name: (address, SHA-256)
     "mega_53.ckpt": (f"{_MEGA}_v1.ckpt", "c62820893bbf86d4e734f966bd142d9157cfc8bb8e79e9d8f9ea553f3ff3519f"),
     "mega_53.yaml": (f"{_MEGA}.yaml", "7e198062a251587088adb91215a4f44ab59e67bd62fcc805cf54d6e7dfc51103"),
 }
+SIZES = {  # megabytes to download
+    "bs_roformer_ft1_anvuew_sdr_12.55.ckpt": 204, "bs_roformer_karaoke_anvuew.ckpt": 204, "scnet_choir.ckpt": 43,
+    "BS-Roformer-SW.ckpt": 699, "mega_53.ckpt": 1368, "MDX23C-DrumSep-aufr33-jarredou.ckpt": 438,
+}
 # The 53-instrument model needs 16 GB of graphics memory whole. Each of these keeps only a few instruments, and fits in 2.
 CUTS = {
     "bs_roformer_mega_guitars.ckpt": ["electric-guitar", "acoustic-guitar"],
@@ -38,13 +42,29 @@ def read_settings(file: Path) -> dict:
     return yaml.load(file.read_text(encoding="utf-8"), Loader=yaml.FullLoader)  # they hold Python tuples
 
 
+def _has_cuts(folder: Path) -> bool:
+    return all((folder / settings(cut)).exists() for cut in CUTS)
+
+
+def missing(wanted: Iterable[str], folder: Path) -> dict[str, int]:
+    """Megabytes to download for each model that is not in the folder. The first cut brings all the others."""
+    sizes, cuts_ready = {}, _has_cuts(folder)
+    for model in wanted:
+        if model not in CUTS:
+            if not (folder / model).exists():
+                sizes[model] = SIZES[model]
+        elif not cuts_ready:
+            sizes[model], cuts_ready = SIZES["mega_53.ckpt"], True
+    return sizes
+
+
 def prepare(model: str, folder: Path, download: Callable[[str], None]) -> bool:
     """Leaves the model and its settings in the folder. False if it is not one of ours."""
     if model in FILES:
         download(model)
         download(settings(model))
     elif model in CUTS:
-        if not all((folder / settings(cut)).exists() for cut in CUTS):
+        if not _has_cuts(folder):
             download("mega_53.ckpt")
             download("mega_53.yaml")
             _cut(folder)

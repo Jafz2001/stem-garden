@@ -18,14 +18,17 @@ def _line(data: dict) -> None:
 
 
 def _bar(progress: dict) -> None:
-    left = progress["remaining"]
-    detail = PHASES[progress["phase"]] or (f"{_clock(left)} left" if left is not None else "")
+    detail = PHASES[progress["phase"]] or _left(progress["remaining"])
     _paint(progress["total"], f"{progress['name']}  {detail}")
 
 
 def _paint(fraction: float, text: str) -> None:
     full = round(WIDTH * fraction)
     print(f"\r{'█' * full}{'░' * (WIDTH - full)} {fraction:4.0%}  {text:60}", end="", file=sys.stderr, flush=True)
+
+
+def _left(seconds: float | None) -> str:
+    return "" if seconds is None else f"{_clock(seconds)} left"
 
 
 def _clock(seconds: float) -> str:
@@ -90,12 +93,13 @@ def cancel(args) -> None:
 def download_models(args) -> None:
     painted = None
 
-    def paint(stage, fraction):
+    def paint(done, total, seconds):
         nonlocal painted
-        if painted != (painted := (stage.key, int(fraction * 100))):
-            _paint(fraction, f"Model: {stage.name}")
+        text = f"Downloading the models: {done / 1000:.2f} of {total / 1000:.2f} GB  {_left(seconds)}"
+        if painted != (painted := text):
+            _paint(done / total, text)
     engine.download_models(paint)
-    print(file=sys.stderr)
+    print("\nThe models are ready", file=sys.stderr)
 
 
 def open_page(args) -> None:

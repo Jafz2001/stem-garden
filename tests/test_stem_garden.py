@@ -23,6 +23,7 @@ system.ensure_ffmpeg()
 def output(tmp_path, monkeypatch):
     for module in (songs, engine):
         monkeypatch.setattr(module, "OUTPUT", tmp_path / "output")
+    monkeypatch.setattr(engine, "MODELS", tmp_path)  # each turn deletes the unfinished downloads it finds there
     return tmp_path / "output"
 
 
@@ -83,6 +84,23 @@ def test_a_part_brings_the_ones_it_comes_from():
 def test_every_instrument_of_a_cut_reaches_its_stage():
     for stage in STAGES:
         assert models.CUTS.get(stage.model, list(stage.outputs)) == list(stage.outputs)
+
+
+def test_the_download_counts_every_missing_model_once(tmp_path, monkeypatch):
+    class Separator:
+        def __init__(self, folder, report, model):
+            self.folder, self.report = folder, report
+
+        def download_model_files(self, model):
+            for fraction in (0.5, 1):
+                self.report("downloading", fraction)
+
+    monkeypatch.setattr(engine, "_open_separator", Separator)
+    (tmp_path / "BS-Roformer-SW.ckpt").touch()
+    seen = []
+    engine.download_models(lambda done, total, left: seen.append((done, total)))
+    everything = sum(models.SIZES.values()) - models.SIZES["BS-Roformer-SW.ckpt"]
+    assert seen == sorted(seen) and seen[-1] == (everything, everything)
 
 
 def test_asking_for_more_only_does_what_is_missing(tune):

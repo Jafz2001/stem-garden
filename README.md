@@ -12,7 +12,7 @@ bar. Each flower takes its shape from the loudness of its track, so every song g
 ## Install
 
 You need nothing beforehand: the first start installs Python, ffmpeg, the build that uses your graphics card and the models,
-all inside the program's folder. It downloads 4 to 6 GB, once.
+all inside the program's folder. It downloads 4 to 6 GB, once, and shows how much of the models is done and the time left.
 
 **Windows:** [download the ZIP](https://github.com/Jafz2001/stem-garden/archive/refs/heads/main.zip), extract it and
 double-click `stem-garden.bat`. If Windows says it does not recognise the app, choose *More info* and *Run anyway*. If it asks
@@ -49,9 +49,9 @@ Songs are separated one at a time; the rest wait their turn.
 | `choir` | soprano, alto, tenor, bass voice | [SCNet Masked](https://huggingface.co/rbustos89/scnetmskedchoir), rbustos89 | experimental | not stated | 37 s | 0.3 GB |
 | `instruments` | drums, percussion, bass, guitar, piano, other | BS-RoFormer SW, jarredou; percussion, MVSep Mega 53 | bass 14.6, drums with percussion 14.1 | not stated; MIT | 123 s | 2.0 GB |
 | `guitars` | electric, acoustic | [MVSep Mega 53](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21), ZFTurbo | no public score | MIT | 50 s | 1.4 GB |
-| `sounds` | synth, organ, strings, wind, the rest | MVSep Mega 53 | no public score | MIT | 53 s | 1.5 GB |
+| `sounds` | synth, organ, strings, wind, the rest | MVSep Mega 53 | [wind 8.63](https://mvsep.com/quality_checker/leaderboard/wind), [strings 0.20](https://mvsep.com/quality_checker/leaderboard/strings) | MIT | 53 s | 1.5 GB |
 | `percussion` | congas and bongos, tambourine, bells, triangle, wind chimes, other percussion | MVSep Mega 53 | no public score | MIT | 56 s | 1.6 GB |
-| `drums` | kick, snare, toms, hi-hat, ride, crash | MDX23C DrumSep, aufr33 and jarredou | no public score | not stated | 34 s | 0.9 GB |
+| `drums` | kick, snare, toms, hi-hat, ride, crash | MDX23C DrumSep, aufr33 and jarredou | [kick 14.53, snare 9.78, toms 10.59](https://mvsep.com/quality_checker/leaderboard/drumsep5) | not stated | 34 s | 0.9 GB |
 
 - **Sound:** every track is a stereo WAV at 44.1 kHz, 32-bit float. That is what the models work at: a song at 48 or 96 kHz is
   converted. All the tracks have the length of the song and start with it.

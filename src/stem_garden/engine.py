@@ -63,6 +63,10 @@ def _open_separator(folder: Path, report: Report, model: str):
     class DownloadBar(Bar):
         phase = "downloading"
 
+        def update(self, amount):
+            if self.total > 2**20:  # the settings are tiny, and would send the bar to the end and back
+                super().update(amount)
+
     class GardenSeparator(Separator):
         """Also knows the models that audio-separator does not have."""
 
@@ -83,14 +87,27 @@ def _open_separator(folder: Path, report: Report, model: str):
                            mdxc_params=chunks)
 
 
-def download_models(on_progress: Callable[[Stage, float], None]) -> None:
-    """Downloads and verifies the missing models, so that splitting no longer needs the internet."""
+def _time_left(started: float, fraction: float) -> int | None:
+    """Seconds, once enough is done to tell."""
+    return round((time.monotonic() - started) * (1 - fraction) / fraction) if fraction > 0.03 else None
+
+
+def download_models(on_progress: Callable[[float, int, int | None], None]) -> None:
+    """Downloads and verifies the missing models, so that splitting no longer needs the internet.
+    Reports the megabytes done, those in total and the seconds left."""
     with _turn():
-        for stage in STAGES:
-            separator = _open_separator(MODELS, lambda _, fraction, stage=stage: on_progress(stage, fraction),
-                                        stage.model)
-            separator.download_model_files(stage.model)
-            on_progress(stage, 1)
+        wanted = dict.fromkeys(stage.model for stage in STAGES)
+        sizes = models.missing(wanted, MODELS)
+        total, finished, started = sum(sizes.values()), 0, time.monotonic()
+        for model in wanted:
+            size = sizes.get(model, 0)
+
+            def report(_, fraction, before=finished, size=size):
+                if size:
+                    done = before + size * fraction
+                    on_progress(done, total, _time_left(started, done / total))
+            _open_separator(MODELS, report, model).download_model_files(model)
+            finished += size
 
 
 def split_with_model(stage: Stage, source: Path, folder: Path, report: Report) -> dict[str, Path]:
@@ -126,9 +143,8 @@ class Progress:
         self.phase, self.last = phase, now
         done = fraction if phase == "splitting" else 0.0
         total = (self.finished + self.stage.seconds * done) / self.total
-        remaining = round((now - self.started) * (1 - total) / total) if total > 0.03 else None
         progress = {"stage": self.stage.key, "name": self.stage.name, "phase": phase, "fraction": round(fraction, 3),
-                    "total": round(total, 3), "remaining": remaining}
+                    "total": round(total, 3), "remaining": _time_left(self.started, total)}
         self.song.save(progress=progress)
         self.on_progress(progress)
 
