@@ -15,6 +15,8 @@ import soundfile as sf
 from stems import audio, canciones, cli, motor, servidor, sistema
 from stems.etapas import ETAPAS, PISTAS
 
+sistema.asegurar_ffmpeg()
+
 
 @pytest.fixture(autouse=True)
 def salida(tmp_path, monkeypatch):

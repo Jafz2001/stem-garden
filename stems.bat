@@ -19,6 +19,8 @@ set "UV=%RAIZ%.uv\uv.exe"
 for /f "delims=" %%U in ('where uv 2^>nul') do set "UV=%%U"
 if not exist "%UV%" (
   set "UV_UNMANAGED_INSTALL=%RAIZ%.uv"
+  rem Abierto desde PowerShell 7, hereda una ruta de modulos que PowerShell 5 no entiende.
+  set "PSModulePath="
   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex" 1>&2 || exit /b 1
 )
 if not exist "%PY%" ( "%UV%" venv -q --python 3.12 "%VENV%" || exit /b 1 )

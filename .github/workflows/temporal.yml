@@ -6,7 +6,7 @@ jobs:
     timeout-minutes: 40
     defaults: { run: { shell: pwsh } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { path: "Mis cosas (2)/stems" }
       - name: Instalar sin Python, ffmpeg ni uv
         working-directory: "Mis cosas (2)/stems"
@@ -14,13 +14,13 @@ jobs:
           $env:PATH = "C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
           Get-Command python, ffmpeg, uv -ErrorAction SilentlyContinue | Format-Table Name, Source
           cmd /c "stems.bat lista"; "codigo $LASTEXITCODE"
-          .venv\Scripts\python.exe -c "import torch, sys; print(sys.version, torch.__version__)"
+          & .\.venv\Scripts\python.exe -c "import torch, sys; print(sys.version, torch.__version__)"
           Get-ChildItem models, .venv\ffmpeg | Format-Table Name, Length
       - name: Pagina, separar, cancelar, seguir y borrar
         working-directory: "Mis cosas (2)/stems"
         run: |
           $limpio = "C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
-          .venv\Scripts\python.exe pruebas\sonido.py "Canción ñ.wav"
+          & .\.venv\Scripts\python.exe pruebas\sonido.py "Canción ñ.wav"
           $viejo = $env:PATH; $env:PATH = $limpio
           Start-Process cmd -ArgumentList '/c "stems.bat abrir --sin-navegador > web.log 2>&1"' -WindowStyle Hidden
           $env:PATH = $viejo

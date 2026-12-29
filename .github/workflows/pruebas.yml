@@ -22,11 +22,11 @@ jobs:
       run:
         shell: ${{ matrix.terminal }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Instalar
         run: ${{ matrix.stems }} lista
       - name: Preparar las pruebas
-        run: ${{ matrix.python }} -m ensurepip && ${{ matrix.python }} -m pip install -q pytest ruff
+        run: ${{ matrix.python }} -m ensurepip && ${{ matrix.python }} -m pip install -q -e ".[pruebas]"
       - name: Pruebas
         run: ${{ matrix.python }} -m pytest -q
       - name: Estilo

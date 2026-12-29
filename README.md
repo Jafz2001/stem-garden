@@ -1,80 +1,92 @@
 # Stems
 
-Separa una canción en voz, batería, bajo, guitarra, piano y otros, y la batería en bombo, caja, toms, hi-hat, ride y
-crash. Corre entero en tu computador, desde una página web o desde la terminal.
+Splits a song into vocals, drums, bass, guitar, piano and other, and the drums into kick, snare, toms, hi-hat, ride and
+crash. It runs entirely on your computer, from a web page or from the terminal. The interface is in Spanish.
 
-![La canción crece como una planta y cada instrumento abre su flor](docs/stems.png)
+![The song grows like a plant and each instrument opens its own flower](docs/stems.png)
 
-*Stem* también es «tallo»: la canción crece y se ramifica mientras se separa, y ese crecimiento es la barra de progreso.
-Cada flor tiene la forma del volumen de su pista, así que cada canción da un ramo distinto.
+A stem is also part of a plant: the song grows and branches while it is being separated, and that growth is the progress
+bar. Each flower takes its shape from the loudness of its track, so every song gives a different bouquet.
 
-## Abrir
+## Install
 
-Necesitas Mac o Linux, [Python](https://www.python.org/downloads/) 3.10 a 3.13 y ffmpeg (`brew install ffmpeg` o
-`sudo apt install ffmpeg`).
+You need nothing beforehand: the first start installs Python, ffmpeg, the build that uses your graphics card and the three
+models, all inside the program's folder. It downloads 3 to 5 GB, once.
+
+**Windows:** [download the ZIP](https://github.com/Jafz2001/stems/archive/refs/heads/main.zip), extract it and double-click
+`stems.bat`. If Windows says it does not recognise the app, choose *More info* and *Run anyway*. If it asks for Visual C++,
+install [this Microsoft package](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+**Mac and Linux:**
 
 ```sh
 git clone https://github.com/Jafz2001/stems && cd stems
 ./stems
 ```
 
-La primera vez instala lo que falta, unos 3 GB, y baja cada modelo cuando se usa, unos 2 GB en total. Después se abre en
-<http://127.0.0.1:8745>. En Mac también sirve el doble clic en `Stems.command`.
+It then opens at <http://127.0.0.1:8745>. On a Mac you can also double-click `Stems.command`. To uninstall, delete the
+folder.
 
-## Usar
+## Use
 
-- **Suelta una canción** en la página y elige hasta dónde separarla. Después puedes seguir desde donde quedó.
-- **Toca una flor** para oír solo esa pista, y **la raíz** para oír todo. Al cambiar, sigue en el mismo segundo.
-- **Las pistas quedan guardadas** en `salida/<canción>/`, en WAV de 44,1 kHz. Un clic en la ruta abre la carpeta.
+- **Drop a song** on the page and choose how far to separate it. You can go further later, from where it stopped.
+- **Click a flower** to hear only that track, and **the root** to hear everything. Switching keeps the same second.
+- **The tracks are saved** in `salida/<song>/` as 44.1 kHz WAV files. Clicking the path opens the folder.
 
-Con una RTX 3060, una canción de 4 minutos tarda unos 2 minutos. En un Mac M1, unos 30. Se separa una a la vez; las demás
-esperan su turno.
+On an RTX 3060, a 4-minute song takes about 2 minutes. On an M1 Mac, about 30. Songs are separated one at a time; the rest
+wait their turn.
 
-## Desde la terminal o con un agente
+## From the terminal or with an agent
+
+On Windows, use `stems.bat` instead of `./stems`.
 
 ```sh
-./stems separar cancion.flac                    # voz e instrumentos
-./stems separar cancion.flac --hasta piezas     # también la batería por piezas; --hasta voz, solo voz e instrumental
-./stems lista                                   # las canciones y su estado
-./stems ver "cancion"                           # sus pistas, con volumen y ruta
-./stems cancelar "cancion"
+./stems separar song.flac                    # vocals and instruments
+./stems separar song.flac --hasta piezas     # also the drum pieces; --hasta voz, only vocals and instrumental
+./stems lista                                # songs and their state
+./stems ver "song"                           # its tracks, with loudness and path
+./stems cancelar "song"
+./stems modelos                              # downloads any missing model
 ```
 
-Con `--json`, `separar`, `lista` y `ver` escriben una línea JSON por evento. Lo que se lanza en la terminal se ve en la
-página, y al revés. Repetir una canción ya separada no la vuelve a procesar: responde con lo que hay.
+With `--json`, `separar`, `lista` and `ver` print one JSON line per event. Whatever you start in the terminal shows up on
+the page, and the other way round. Repeating a finished song does not process it again: you get what is already there.
 
-[`skills/stems`](skills/stems/SKILL.md) le enseña a Claude Code a usarlo. Para tenerla en todos tus proyectos:
+[`skills/stems`](skills/stems/SKILL.md) teaches Claude Code to use it. To have it in all your projects:
 
 ```sh
 ln -s "$PWD/skills/stems" ~/.claude/skills/stems
 ```
 
-## Cómo está hecho
+## How it is built
 
-| Archivo | Qué hace |
+| File | What it does |
 |---|---|
-| `etapas.py` | Las etapas, sus modelos y las pistas que salen de cada uno |
-| `motor.py` | Separa y cuenta el avance |
-| `canciones.py` | Las canciones guardadas. Cada una lleva su estado en `stems.json` |
-| `audio.py` | Leer, convertir y medir sonido |
-| `cli.py`, `servidor.py`, `web/` | La terminal y la página |
+| `etapas.py` | The stages, their models and the tracks each one gives |
+| `motor.py` | Separates and reports progress |
+| `canciones.py` | The saved songs. Each one keeps its state in `stems.json` |
+| `audio.py` | Reads, converts and measures sound |
+| `sistema.py` | What differs between Windows, Mac and Linux |
+| `cli.py`, `servidor.py`, `web/` | The terminal and the page |
 
-`STEMS_SALIDA` y `STEMS_MODELOS` cambian las carpetas de las canciones y de los modelos.
+`STEMS_SALIDA` and `STEMS_MODELOS` change the folders for songs and models.
 
-Pruebas: `.venv/bin/python -m pip install -e ".[pruebas]"`, y luego `.venv/bin/python -m pytest` y `.venv/bin/ruff check .`
+Every change is tested on Windows, Mac and Linux with [GitHub Actions](.github/workflows/pruebas.yml): a clean install, the
+tests and a separation with the real models.
 
-## Licencia y créditos
+## License and credits
 
-El código de este repositorio tiene licencia [MIT](LICENSE). La separación la hace
-[audio-separator](https://github.com/nomadkaraoke/python-audio-separator), también MIT. La letra es
-[Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk), con licencia SIL Open Font.
+The code in this repository is [MIT](LICENSE) licensed. The separation is done by
+[audio-separator](https://github.com/nomadkaraoke/python-audio-separator), also MIT. The typeface is
+[Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk), under the SIL Open Font License.
 
-Los modelos no vienen aquí: se bajan de sus publicaciones la primera vez, y la licencia MIT de este código no los cubre.
+The models are not included here: the installer downloads them from where they are published, and this code's MIT license
+does not cover them.
 
-| Modelo | Para qué | Licencia de los pesos |
+| Model | Used for | License of the weights |
 |---|---|---|
-| [MelBand RoFormer Vocals](https://huggingface.co/KimberleyJSN/melbandroformer), de Kimberley Jensen | Voz e instrumental | MIT |
-| BS-RoFormer SW, difundido por jarredou | Instrumentos | Sin licencia publicada |
-| MDX23C DrumSep, de aufr33 y jarredou | Piezas de la batería | Sin licencia publicada |
+| [MelBand RoFormer Vocals](https://huggingface.co/KimberleyJSN/melbandroformer), by Kimberley Jensen | Vocals and instrumental | MIT |
+| BS-RoFormer SW, shared by jarredou | Instruments | No published license |
+| MDX23C DrumSep, by aufr33 and jarredou | Drum pieces | No published license |
 
-Si vas a usar los dos últimos en algo comercial, pide permiso a sus autores.
+If you plan to use the last two commercially, ask their authors for permission.

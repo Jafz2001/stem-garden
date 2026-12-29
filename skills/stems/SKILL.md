@@ -1,34 +1,35 @@
 ---
 name: stems
-description: Separar canciones en pistas (voz, instrumental, batería, bajo, guitarra, piano, otros, y la batería por piezas) con el programa local Stems. Úsala cuando pidan stems, sacar o aislar la voz, un instrumental o karaoke, o un instrumento suelto de una canción.
+description: Split songs into tracks (vocals, instrumental, drums, bass, guitar, piano, other, and the individual drum pieces) with the local Stems program. Use when asked for stems, to remove or isolate vocals, for an instrumental or karaoke version, or for a single instrument from a song (also in Spanish - separar pistas, sacar la voz, instrumental).
 ---
 
 # Stems
 
-El programa es `stems`, en la raíz del repositorio: dos carpetas más arriba de esta skill, siguiendo el enlace si lo hay
-(`realpath`). No hace falta abrir la página.
+The program is `stems`, at the root of the repository: two folders above this skill, following the symlink if there is one
+(`realpath`). On Windows it is `stems.bat`; in Git Bash, `stems`. There is no need to open the page. The first run installs
+everything and downloads the models, which can take several minutes.
 
-1. **Separa** en segundo plano, con la profundidad mínima que sirva:
+1. **Separate** in the background, with the smallest depth that does the job:
 
    ```sh
-   <repo>/stems separar "/ruta/cancion.flac" --hasta voz --json
+   <repo>/stems separar "/path/song.flac" --hasta voz --json
    ```
 
-   | `--hasta` | Entrega |
+   | `--hasta` | Gives |
    |---|---|
-   | `voz` | voz, instrumental |
-   | `instrumentos` (por defecto) | además batería, bajo, guitarra, piano, otros, restos |
-   | `piezas` | además bombo, caja, toms, hihat, ride, crash |
+   | `voz` | voz (vocals), instrumental |
+   | `instrumentos` (default) | also bateria (drums), bajo (bass), guitarra, piano, otros (other), restos (vocal leftovers) |
+   | `piezas` | also bombo (kick), caja (snare), toms, hihat, ride, crash |
 
-2. **Sigue el avance** con la última línea: `total` va de 0 a 1 y `restante` son segundos. La salida de error solo trae
-   avisos de las librerías.
-3. **Usa las rutas** de la última línea: `{"evento": "lista", "pistas": {"voz": {"archivo": "…", "nivel": -29.2}}}`. Son
-   WAV flotantes de 44,1 kHz estéreo, todos del mismo largo y alineados con la canción.
+2. **Follow the progress** with the last line: `total` goes from 0 to 1 and `restante` is seconds left. Standard error only
+   carries library warnings.
+3. **Use the paths** in the last line: `{"evento": "lista", "pistas": {"voz": {"archivo": "…", "nivel": -29.2}}}`. They are
+   stereo 44.1 kHz float WAV files, all the same length and aligned with the song.
 
-- Si termina con código 1, la última línea es `{"evento": "error", "error": "…"}`.
-- Repetir una orden es seguro: lo ya separado no se vuelve a hacer. Con más profundidad, sigue desde donde quedó.
-- Las hijas suman a su madre: voz + instrumental es la canción, y batería + bajo + guitarra + piano + otros + restos es
-  el instrumental. No sumes una pista con sus hijas.
-- `nivel` bajo -60 dB significa que ese instrumento casi no está en la canción.
-- Se separa una a la vez; si hay otra en curso, espera su turno.
-- `<repo>/stems lista --json` y `ver "<id>" --json` muestran lo que ya hay. `cancelar "<id>"` detiene una.
+- If it exits with code 1, the last line is `{"evento": "error", "error": "…"}`.
+- Repeating a command is safe: what is already separated is not done again. A greater depth continues from where it stopped.
+- Children add up to their parent: voz + instrumental is the song, and bateria + bajo + guitarra + piano + otros + restos is
+  the instrumental. Do not add a track to its own children.
+- `nivel` below -60 dB means the instrument is barely in the song.
+- Songs are separated one at a time; if another is running, this one waits its turn.
+- `<repo>/stems lista --json` and `ver "<id>" --json` show what already exists. `cancelar "<id>"` stops one.
