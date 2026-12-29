@@ -3,9 +3,9 @@
 from collections.abc import Callable
 from pathlib import Path
 
-HUB = "https://huggingface.co"
-_ANVUEW = f"{HUB}/anvuew/BS-RoFormer/resolve/24988f47270cb3529b62c4f3bbb8234f4586de9b"
-_CHOIR = f"{HUB}/rbustos89/scnetmskedchoir/resolve/684c8d2a1fc8348988424e5be9d2892139b9a656"
+_HUB = "https://huggingface.co"
+_ANVUEW = f"{_HUB}/anvuew/BS-RoFormer/resolve/24988f47270cb3529b62c4f3bbb8234f4586de9b"
+_CHOIR = f"{_HUB}/rbustos89/scnetmskedchoir/resolve/684c8d2a1fc8348988424e5be9d2892139b9a656"
 _MEGA = "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems"
 
 FILES = {  # name: (address, SHA-256)
@@ -20,11 +20,12 @@ FILES = {  # name: (address, SHA-256)
     "mega_53.ckpt": (f"{_MEGA}_v1.ckpt", "c62820893bbf86d4e734f966bd142d9157cfc8bb8e79e9d8f9ea553f3ff3519f"),
     "mega_53.yaml": (f"{_MEGA}.yaml", "7e198062a251587088adb91215a4f44ab59e67bd62fcc805cf54d6e7dfc51103"),
 }
-# The 53-instrument model needs 16 GB of graphics memory whole. Each of these keeps only a few instruments, and fits in 3.
+# The 53-instrument model needs 16 GB of graphics memory whole. Each of these keeps only a few instruments, and fits in 2.
 CUTS = {
     "bs_roformer_mega_guitars.ckpt": ["electric-guitar", "acoustic-guitar"],
     "bs_roformer_mega_sounds.ckpt": ["synth", "organ", "bowed_strings", "wind"],
     "bs_roformer_mega_percussion.ckpt": ["percussion"],
+    "bs_roformer_mega_congas.ckpt": ["congas", "tambourine", "bells", "triangle", "wind-chimes"],
 }
 
 
@@ -73,34 +74,3 @@ def _cut(folder: Path) -> None:
         (folder / settings(model)).write_text(yaml.dump(options), encoding="utf-8")  # last: it marks the cut as finished
     for name in ("mega_53.ckpt", "mega_53.yaml"):
         (folder / name).unlink()
-
-
-def split_choir(model: Path, source: Path, folder: Path, report: Callable[[float], None]) -> dict[str, Path]:
-    """Splits with SCNet, which audio-separator does not have: chunks of two seconds, joined with smooth overlaps."""
-    import torch
-
-    from stem_garden import audio
-    from stem_garden.scnet.scnet_masked import SCNet
-    options = read_settings(model.with_suffix(".yaml"))
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    network = SCNet(**options["model"])
-    network.load_state_dict(torch.load(model, map_location="cpu", weights_only=True))
-    network.to(device).eval()
-    size = options["audio"]["chunk_size"]
-    window = torch.hann_window(size, device=device) + 1e-4
-    sound = torch.from_numpy(audio.read(source).T.copy())
-    padded = torch.nn.functional.pad(sound, (size, 2 * size))
-    names = options["model"]["sources"]
-    result, weight = torch.zeros(len(names), *padded.shape), torch.zeros(padded.shape[-1])
-    starts = range(0, padded.shape[-1] - size, size // 4)
-    with torch.inference_mode():
-        for i, start in enumerate(starts, 1):
-            part = slice(start, start + size)
-            result[..., part] += (network(padded[None, :, part].to(device))[0] * window).cpu()
-            weight[part] += window.cpu()
-            report(i / len(starts))
-    result = (result / weight.clamp(min=1e-6))[..., size:size + sound.shape[-1]]
-    files = {name: folder / f"{name}.wav" for name in names}
-    for name, voice in zip(names, result, strict=True):
-        audio.write(files[name], voice.numpy().T)
-    return files

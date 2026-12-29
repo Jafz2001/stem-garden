@@ -1,6 +1,6 @@
 ---
 name: stem-garden
-description: Split songs into tracks (vocals, lead and backing vocals, instrumental, drums, bass, guitar, piano, other, and the individual drum pieces) with the local Stem Garden program. Use when asked for stems, to remove or isolate vocals, for an instrumental or karaoke version, or for a single instrument from a song (also in Spanish - separar pistas, sacar la voz, los coros, instrumental).
+description: Split songs into tracks (vocals, lead and backing vocals, choir voices, instrumental, drums and each drum piece, percussion, congas, tambourine, bass, electric and acoustic guitar, piano, synth, organ, strings, wind) with the local Stem Garden program. Use when asked for stems, to remove or isolate vocals, for an instrumental or karaoke version, or for a single instrument from a song (also in Spanish - separar pistas, sacar la voz, los coros, instrumental).
 ---
 
 # Stem Garden
@@ -19,11 +19,16 @@ run installs everything and downloads the models, which can take several minutes
    |---|---|
    | `vocals` | vocals, instrumental |
    | `backing` | lead, backing |
+   | `choir` | soprano, alto, tenor, low (experimental: judge the result before relying on it) |
    | `instruments` | drums, bass, guitar, piano, other, bleed (vocal leftovers) |
+   | `guitars` | electric, acoustic |
+   | `sounds` | synth, organ, strings, wind, rest |
+   | `percussion` | percussion, kit (the drums without it) |
+   | `congas` | congas (bongos too), tambourine, bells, triangle, chimes, clatter (the other percussion) |
    | `drums` | kick, snare, toms, hihat, ride, crash |
 
-   Join several with commas (`backing,drums`). Each one brings the ones it comes from: `backing` needs `vocals`, `drums` needs
-   `instruments`, and `instruments` needs `vocals`. Without `--parts` it does everything.
+   Join several with commas (`backing,guitars`). Each one brings the ones it needs. Without `--parts` it does everything, which
+   takes several times longer than `vocals`.
 
 2. **Follow the progress** with the last line: `total` goes from 0 to 1 and `remaining` is seconds left. Standard error only
    carries library warnings.
@@ -32,8 +37,8 @@ run installs everything and downloads the models, which can take several minutes
 
 - If it exits with code 1, the last line is `{"event": "error", "error": "…"}`.
 - Repeating a command is safe: what is already separated is not done again. Asking for more parts only does the new ones.
-- Children add up to their parent: vocals + instrumental is the song, lead + backing is the vocals, and drums + bass + guitar + piano + other + bleed is the
-  instrumental. Do not add a track to its own children.
+- Children add up to their parent, or very nearly: vocals + instrumental is the song, and drums + bass + guitar + piano + other + bleed is the
+  instrumental. `parent` tells where each track comes from. Do not add a track to its own children.
 - `level` below -60 dB means the instrument is barely in the song.
 - Songs are separated one at a time; if another is running, this one waits its turn.
 - `<repo>/stem-garden list --json` and `show "<id>" --json` show what already exists. `cancel "<id>"` stops one.

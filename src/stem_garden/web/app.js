@@ -14,9 +14,12 @@ const OPTIONS = {  // what each stage offers: when adding a song, and later on a
   guitars: ['Guitars', 'Split the guitars'],
   sounds: ['Synth, organ, strings, wind', 'Split the other sounds'],
   percussion: ['Percussion', 'Split the percussion'],
+  congas: ['Congas, tambourine, bells', 'Split congas, tambourine and bells'],
   drums: ['Drum kit', 'Split the drum kit'],
 };
-const PIECES = { vocals: 'the voices', backing: 'the choir', drums: 'the kit', guitar: 'the guitars', other: 'the sounds' };
+const INSIDE = {  // what each track opens into
+  vocals: 'the voices', backing: 'the choir', drums: 'the kit', percussion: 'the percussion', guitar: 'the guitars', other: 'the sounds',
+};
 const THROUGH = ['instrumental', 'kit'];  // they give up their row to the tracks that come out of them
 const IN_BLOOM = 'c4e8d0f4b8dcf0c8e4bcecd4f8c0e0d8';  // the shape of a flower that has no song yet
 
@@ -46,7 +49,8 @@ const attempt = (action) => (...args) => action(...args).catch(notify);
 
 const stagesOf = (s) => stages.filter((stage) => s.parts.includes(stage.key));
 const isDone = (s, stage) => stage.tracks.every((key) => key in s.tracks);
-const isOpen = (s, key) => opened.has(`${key} ${s.id}`);
+const place = (s, key) => `${key} ${s.id}`;  // each song remembers what it has open
+const isOpen = (s, key) => opened.has(place(s, key));
 
 /** The track whose row opens into this one: for the kick, the drums. */
 function holder(key) {
@@ -104,7 +108,7 @@ function listen(s, key) {
 }
 
 function togglePieces(s, key) {
-  if (!opened.delete(`${key} ${s.id}`)) opened.add(`${key} ${s.id}`);
+  if (!opened.delete(place(s, key))) opened.add(place(s, key));
   if (lineage(solo).includes(key)) solo = key;
   draw();
 }
@@ -127,7 +131,7 @@ function row(s, { key, name, level, shape }) {
     h('button', { type: 'button', class: 'listen', disabled: !ready, title: label, 'aria-label': label, onclick: () => listen(s, key) },
       flower(key, shape ?? s.shape, ready)),
     h('div', { class: 'name' }, h('strong', {}, name), level < SILENCE && h('small', {}, 'Barely in this song'),
-      pieces(s, key).length > 0 && button(`${isOpen(s, key) ? 'Close' : 'Open'} ${PIECES[key]}`, () => togglePieces(s, key), 'link')),
+      pieces(s, key).length > 0 && button(`${isOpen(s, key) ? 'Close' : 'Open'} ${INSIDE[key]}`, () => togglePieces(s, key), 'link')),
     ready ? h('div', { class: 'sound', onclick: jump }, waveform(shape))
       : h('div', { class: 'sound' }, waveform(s.shape, 'backdrop'), waveform(s.shape, 'filled')),
     !ready && h('output', { class: 'amount' }));
@@ -354,11 +358,11 @@ const signature = (s) => JSON.stringify([s.id, s.state, s.parts, Object.keys(s.t
 
 /** Keeps in view the branch being split. */
 function openWhatGrows(s) {
-  const stage = stages.find(({ key }) => key === s.progress?.stage), now = `${s.id} ${stage?.key}`;
+  const stage = stages.find(({ key }) => key === s.progress?.stage), now = place(s, stage?.key);
   if (!stage || growing === now) return;
   growing = now;
-  for (const key in PIECES) opened.delete(`${key} ${s.id}`);
-  for (const key of lineage(stage.tracks[0]).slice(1)) opened.add(`${key} ${s.id}`);
+  for (const key in INSIDE) opened.delete(place(s, key));
+  for (const key of lineage(stage.tracks[0]).slice(1)) opened.add(place(s, key));
 }
 
 async function refresh() {

@@ -6,13 +6,16 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 
-from stem_garden import audio, models, system
+from stem_garden import audio, choir, models, system
 from stem_garden.songs import MODELS, OUTPUT, WORK, Song
 from stem_garden.stages import STAGES, TRACKS, Stage
 
 # audio-separator rescales stems that go over 1.0, which breaks the balance between tracks.
 # Each stage goes in at half volume, and its results come back doubled.
 HEADROOM = 0.5
+# Measured with the vocals model on an RTX 3060: half precision takes 2.4 times less and changes the result 62 dB below it.
+# RoFormers with 2 overlaps instead of 4, another 1.5 times less, 35 dB below. None = what the model asks for.
+CHUNKS = {"segment_size": 256, "override_model_segment_size": False, "batch_size": None, "pitch_shift": 0}
 REPORT_EVERY = 0.3  # seconds between writes to the record
 
 Report = Callable[[str, float], None]                              # (phase, fraction of the stage)
@@ -31,8 +34,9 @@ def _turn():
         yield
 
 
-def _open_separator(folder: Path, report: Report):
-    """audio-separator's Separator, telling `report` how far along it is."""
+def _open_separator(folder: Path, report: Report, model: str):
+    """audio-separator's Separator, set up for the model and telling `report` how far along it is."""
+    import torch
     from audio_separator.separator import Separator, separator
     from audio_separator.separator.architectures import mdxc_separator
 
@@ -73,25 +77,28 @@ def _open_separator(folder: Path, report: Report):
             return super().download_model_files(model_filename)
 
     mdxc_separator.tqdm, separator.tqdm = Bar, DownloadBar
+    chunks = CHUNKS | {"overlap": 2 if "roformer" in model.lower() else None}
     return GardenSeparator(log_level=logging.ERROR, model_file_dir=str(MODELS), output_dir=str(folder), output_format="WAV",
-                     normalization_threshold=1.0, use_soundfile=True)
+                           normalization_threshold=1.0, use_soundfile=True, use_autocast=torch.cuda.is_available(),
+                           mdxc_params=chunks)
 
 
 def download_models(on_progress: Callable[[Stage, float], None]) -> None:
     """Downloads and verifies the missing models, so that splitting no longer needs the internet."""
     with _turn():
         for stage in STAGES:
-            separator = _open_separator(MODELS, lambda _, fraction, stage=stage: on_progress(stage, fraction))
+            separator = _open_separator(MODELS, lambda _, fraction, stage=stage: on_progress(stage, fraction),
+                                        stage.model)
             separator.download_model_files(stage.model)
             on_progress(stage, 1)
 
 
 def split_with_model(stage: Stage, source: Path, folder: Path, report: Report) -> dict[str, Path]:
     report("loading", 0)
-    separator = _open_separator(folder, report)
+    separator = _open_separator(folder, report, stage.model)
     if stage.key == "choir":
         separator.download_model_files(stage.model)
-        return models.split_choir(MODELS / stage.model, source, folder, lambda fraction: report("splitting", fraction))
+        return choir.split(MODELS / stage.model, source, folder, lambda fraction: report("splitting", fraction))
     separator.load_model(stage.model)
     # The files are named "<source>_(<stem>)_<model>.wav"
     files = [folder / Path(name).name for name in separator.separate(str(source))]
@@ -103,13 +110,13 @@ class Progress:
 
     def __init__(self, song: Song, stages: list[Stage], on_progress: Callable[[dict], None]):
         self.song, self.on_progress = song, on_progress
-        self.total, self.finished = sum(s.weight for s in stages), 0.0
+        self.total, self.finished = sum(s.seconds for s in stages), 0
         self.started, self.last = time.monotonic(), 0.0
         self.stage, self.phase = None, None
 
     def begin(self, stage: Stage) -> None:
         if self.stage:
-            self.finished += self.stage.weight
+            self.finished += self.stage.seconds
         self.stage, self.phase = stage, None
 
     def __call__(self, phase: str, fraction: float) -> None:
@@ -118,7 +125,7 @@ class Progress:
             return
         self.phase, self.last = phase, now
         done = fraction if phase == "splitting" else 0.0
-        total = (self.finished + self.stage.weight * done) / self.total
+        total = (self.finished + self.stage.seconds * done) / self.total
         remaining = round((now - self.started) * (1 - total) / total) if total > 0.03 else None
         progress = {"stage": self.stage.key, "name": self.stage.name, "phase": phase, "fraction": round(fraction, 3),
                     "total": round(total, 3), "remaining": remaining}

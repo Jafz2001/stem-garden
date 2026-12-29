@@ -18,7 +18,7 @@ class Stage:
     model: str
     source: str | None        # track that gets split; None = the song
     outputs: dict[str, str]   # name the model gives it -> track key
-    weight: float             # share of the total time, measured on an RTX 3060
+    seconds: int              # what it took with a 6-minute song on an RTX 3060
     rest: str | None = None   # track for what the model leaves out of the source
 
     @property
@@ -44,6 +44,12 @@ TRACKS = {t.key: t for t in (
     Track("ride", "Ride", "11 Drums - Ride.wav", "kit"),
     Track("crash", "Crash", "12 Drums - Crash.wav", "kit"),
     Track("percussion", "Percussion", "20 Drums - Percussion.wav", "drums"),
+    Track("congas", "Congas and bongos", "28 Percussion - Congas and bongos.wav", "percussion"),
+    Track("tambourine", "Tambourine", "29 Percussion - Tambourine.wav", "percussion"),
+    Track("bells", "Bells", "30 Percussion - Bells.wav", "percussion"),
+    Track("triangle", "Triangle", "31 Percussion - Triangle.wav", "percussion"),
+    Track("chimes", "Wind chimes", "32 Percussion - Wind chimes.wav", "percussion"),
+    Track("clatter", "Other percussion", "33 Percussion - Other.wav", "percussion"),
     Track("bass", "Bass", "03 Bass.wav", "instrumental"),
     Track("guitar", "Guitar", "04 Guitar.wav", "instrumental"),
     Track("electric", "Electric guitar", "21 Guitar - Electric.wav", "guitar"),
@@ -60,20 +66,23 @@ TRACKS = {t.key: t for t in (
 
 STAGES = (
     Stage("vocals", "Vocals", "bs_roformer_ft1_anvuew_sdr_12.55.ckpt", None,
-          {"vocals": "vocals", "instrument": "instrumental"}, 0.2),
+          {"vocals": "vocals", "instrument": "instrumental"}, 58),
     Stage("backing", "Backing", "bs_roformer_karaoke_anvuew.ckpt", "vocals",
-          {"vocals": "lead", "instrumental": "backing"}, 0.2),
+          {"vocals": "lead", "instrumental": "backing"}, 53),
     Stage("choir", "Choir", "scnet_choir.ckpt", "backing",
-          {"soprano": "soprano", "alto": "alto", "tenor": "tenor", "bass": "low"}, 0.05),
+          {"soprano": "soprano", "alto": "alto", "tenor": "tenor", "bass": "low"}, 37),
     Stage("instruments", "Instruments", "BS-Roformer-SW.ckpt", "instrumental",
-          {"drums": "drums", "bass": "bass", "guitar": "guitar", "piano": "piano", "other": "other", "vocals": "bleed"}, 0.15),
+          {"drums": "drums", "bass": "bass", "guitar": "guitar", "piano": "piano", "other": "other", "vocals": "bleed"}, 59),
     Stage("guitars", "Guitars", "bs_roformer_mega_guitars.ckpt", "guitar",
-          {"electric-guitar": "electric", "acoustic-guitar": "acoustic"}, 0.1),
+          {"electric-guitar": "electric", "acoustic-guitar": "acoustic"}, 50),
     Stage("sounds", "Sounds", "bs_roformer_mega_sounds.ckpt", "other",
-          {"synth": "synth", "organ": "organ", "bowed_strings": "strings", "wind": "wind"}, 0.1, rest="rest"),
-    Stage("percussion", "Percussion", "bs_roformer_mega_percussion.ckpt", "drums", {"percussion": "percussion"}, 0.1, rest="kit"),
+          {"synth": "synth", "organ": "organ", "bowed_strings": "strings", "wind": "wind"}, 53, rest="rest"),
+    Stage("percussion", "Percussion", "bs_roformer_mega_percussion.ckpt", "drums", {"percussion": "percussion"}, 64, rest="kit"),
+    Stage("congas", "Congas and more", "bs_roformer_mega_congas.ckpt", "percussion",
+          {"congas": "congas", "tambourine": "tambourine", "bells": "bells", "triangle": "triangle", "wind-chimes": "chimes"},
+          56, rest="clatter"),
     Stage("drums", "Drum kit", "MDX23C-DrumSep-aufr33-jarredou.ckpt", "kit",
-          {"kick": "kick", "snare": "snare", "toms": "toms", "hh": "hihat", "ride": "ride", "crash": "crash"}, 0.1),
+          {"kick": "kick", "snare": "snare", "toms": "toms", "hh": "hihat", "ride": "ride", "crash": "crash"}, 34),
 )
 PARTS = tuple(s.key for s in STAGES)  # what can be asked for: the tracks of each stage
 

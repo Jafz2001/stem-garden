@@ -1,7 +1,8 @@
 # Stem Garden
 
-Splits a song into vocals, drums, bass, guitar, piano and other, and the drums into kick, snare, toms, hi-hat, ride and
-crash. It runs entirely on your computer, from a web page or from the terminal.
+Splits a song into up to 35 tracks: lead and backing vocals, drums and each piece of the kit, congas, tambourine and other
+percussion, bass, electric and acoustic guitar, piano, synth, organ, strings, wind and more. It runs entirely on your computer,
+from a web page or from the terminal.
 
 ![The song grows like a plant and each instrument opens its own flower](docs/stem-garden.png)
 
@@ -10,8 +11,8 @@ bar. Each flower takes its shape from the loudness of its track, so every song g
 
 ## Install
 
-You need nothing beforehand: the first start installs Python, ffmpeg, the build that uses your graphics card and the three
-models, all inside the program's folder. It downloads 3 to 5 GB, once.
+You need nothing beforehand: the first start installs Python, ffmpeg, the build that uses your graphics card and the models,
+all inside the program's folder. It downloads 4 to 6 GB, once.
 
 **Windows:** [download the ZIP](https://github.com/Jafz2001/stem-garden/archive/refs/heads/main.zip), extract it and
 double-click `stem-garden.bat`. If Windows says it does not recognise the app, choose *More info* and *Run anyway*. If it asks
@@ -29,21 +30,62 @@ folder.
 
 ## Use
 
-- **Drop a song** on the page and choose how far to separate it. You can go further later, from where it stopped.
+- **Split a song:** drop it, or look for it, and choose what should bloom. You can ask for more later, from where it stopped.
 - **Click a flower** to hear only that track, and **the root** to hear everything. Switching keeps the same second, and the
   finished tracks can be heard while the rest is still being separated.
-- **The tracks are saved** in `output/<song>/` as 44.1 kHz WAV files. Clicking the path opens the folder.
+- **Open a flower** to see what is inside: the voices, the choir, the guitars, the kit, the percussion.
+- **The tracks are saved** in `output/<song>/`. Clicking the path opens the folder.
 
-On an RTX 3060, a 4-minute song takes about 2 minutes. On an M1 Mac, about 30. Songs are separated one at a time; the rest
-wait their turn.
+Songs are separated one at a time; the rest wait their turn.
+
+![Choosing what to separate: each part opens or closes its flowers](docs/choose.png)
+
+## What it separates
+
+| Part | Tracks | Model | Quality (SDR, dB) | Licence | Time | VRAM |
+|---|---|---|---|---|---|---|
+| `vocals` | vocals, instrumental | [BS-RoFormer ft1](https://huggingface.co/anvuew/BS-RoFormer), anvuew | vocals 11.5, instrumental 17.8 | GPL-3.0 | 58 s | 1.9 GB |
+| `backing` | lead, backing | [BS-RoFormer Karaoke](https://huggingface.co/anvuew/karaoke_bs_roformer), anvuew | lead 10.2 | GPL-3.0 | 53 s | 1.5 GB |
+| `choir` | soprano, alto, tenor, bass voice | [SCNet Masked](https://huggingface.co/rbustos89/scnetmskedchoir), rbustos89 | experimental | not stated | 37 s | 0.3 GB |
+| `instruments` | drums, bass, guitar, piano, other | BS-RoFormer SW, jarredou | bass 14.6, drums 14.1 | not stated | 59 s | 2.0 GB |
+| `guitars` | electric, acoustic | [MVSep Mega 53](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21), ZFTurbo | no public score | MIT | 50 s | 1.4 GB |
+| `sounds` | synth, organ, strings, wind, the rest | MVSep Mega 53 | no public score | MIT | 53 s | 1.5 GB |
+| `percussion` | percussion, drum kit | MVSep Mega 53 | no public score | MIT | 64 s | 1.3 GB |
+| `congas` | congas and bongos, tambourine, bells, triangle, wind chimes, other percussion | MVSep Mega 53 | no public score | MIT | 56 s | 1.6 GB |
+| `drums` | kick, snare, toms, hi-hat, ride, crash | MDX23C DrumSep, aufr33 and jarredou | no public score | not stated | 34 s | 0.9 GB |
+
+- **Sound:** every track is a stereo WAV at 44.1 kHz, 32-bit float. That is what the models work at: a song at 48 or 96 kHz is
+  converted. All the tracks have the length of the song and start with it.
+- **Time and VRAM** are measured on an RTX 3060 with a 6-minute song. Everything together takes about 8 minutes.
+- **Quality** is the signal-to-distortion ratio in the public MVSEP tests for
+  [instruments](https://mvsep.com/quality_checker/multisong_leaderboard) and
+  [lead vocals](https://mvsep.com/quality_checker/leaderboard/lead_back_vocals): higher is better, and 1 dB can be heard.
+- **Backing vocals** come out in one track, however many singers there are. The choir model was made for choirs: with pop
+  harmonies, the voices may get mixed up.
+- **Guitars, sounds and percussion** come from one model for 53 instruments. Its author warns that it may do worse than a model
+  made for a single one.
+- **Licences** are those of the models, which are downloaded from their authors and are not part of this repository. Where none is
+  stated, ask the author before using the model in a product.
+
+## What it needs
+
+| | Minimum | Recommended |
+|---|---|---|
+| Graphics card | none, but it is far slower | NVIDIA with 4 GB of VRAM or more |
+| Memory | 8 GB | 16 GB |
+| Free disk | 12 GB, plus 0.7 GB per minute of music with every track | |
+| System | 64-bit Windows, macOS or Linux | |
+
+The minimum memory and the 4 GB card are estimates from what it uses at its peak: 4.8 GB of memory and 2 GB of VRAM. Without a
+graphics card, an 18-core Xeon took 3 times the length of the song for the vocals alone; everything would take about 25 times.
 
 ## From the terminal or with an agent
 
 On Windows, use `stem-garden.bat` instead of `./stem-garden`.
 
 ```sh
-./stem-garden split song.flac                    # vocals and instruments
-./stem-garden split song.flac --depth drums      # also the drum pieces; --depth vocals, only vocals and instrumental
+./stem-garden split song.flac                    # everything
+./stem-garden split song.flac --parts backing    # only some parts, separated by commas, and the ones they need
 ./stem-garden list                               # songs and their state
 ./stem-garden show "song"                        # its tracks, with loudness and path
 ./stem-garden cancel "song"
@@ -66,6 +108,8 @@ ln -s "$PWD/skills/stem-garden" ~/.claude/skills/stem-garden
 | `stages.py` | The stages, their models and the tracks each one gives |
 | `engine.py` | Splits and reports progress |
 | `songs.py` | The saved songs. Each one keeps its state in `song.json` |
+| `models.py` | The models that audio-separator does not have |
+| `choir.py`, `scnet/` | Splits the choir |
 | `audio.py` | Reads, converts and measures sound |
 | `system.py` | What differs between Windows, Mac and Linux |
 | `cli.py`, `server.py`, `web/` | The terminal and the page |
@@ -75,19 +119,12 @@ ln -s "$PWD/skills/stem-garden" ~/.claude/skills/stem-garden
 Every change is tested on Windows, Mac and Linux with [GitHub Actions](.github/workflows/tests.yml): a clean install, the
 tests and a separation with the real models.
 
-## License and credits
+## Licence and credits
 
-The code in this repository is [MIT](LICENSE) licensed. The separation is done by
+The code in this repository is under the [MIT](LICENSE) licence. The separation is done by
 [audio-separator](https://github.com/nomadkaraoke/python-audio-separator), also MIT. The typeface is
 [Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk), under the SIL Open Font License.
 
-The models are not included here: the installer downloads them from where they are published, and this code's MIT license
-does not cover them.
-
-| Model | Used for | License of the weights |
-|---|---|---|
-| [MelBand RoFormer Vocals](https://huggingface.co/KimberleyJSN/melbandroformer), by Kimberley Jensen | Vocals and instrumental | MIT |
-| BS-RoFormer SW, shared by jarredou | Instruments | No published license |
-| MDX23C DrumSep, by aufr33 and jarredou | Drum pieces | No published license |
-
-If you plan to use the last two commercially, ask their authors for permission.
+The models are not included here and this code's licence does not cover them: see [what it separates](#what-it-separates) for
+their authors and licences. `scnet/` is the network of the choir model, copied from ZFTurbo's
+[Music-Source-Separation-Training](https://github.com/ZFTurbo/Music-Source-Separation-Training) (MIT).
