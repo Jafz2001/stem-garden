@@ -45,9 +45,14 @@
   <form>
     <header><h2 id="settings-title">Settings</h2></header>
     <fieldset id="quality"></fieldset>
-    <label for="output"><strong>Folder of the songs</strong>
+    <fieldset id="format">
+      <legend>File format</legend>
+      <label><input type="radio" name="format" value="wav"><strong>WAV</strong><small>Opens everywhere</small></label>
+      <label><input type="radio" name="format" value="flac"><strong>FLAC</strong><small>Same sound, a third of the size</small></label>
+    </fieldset>
+    <label for="output"><strong>Songs folder</strong>
       <input id="output" autocomplete="off" spellcheck="false">
-      <small>The songs already split stay in their folder. To see them again, come back to it.</small>
+      <small id="moved" hidden>Your current songs stay in the old folder.</small>
     </label>
     <p role="alert" id="problem"></p>
     <div class="buttons">

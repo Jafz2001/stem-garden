@@ -9,6 +9,7 @@ import soundfile as sf
 SAMPLE_RATE = 44100   # what the models work at
 BARS = 200            # in the waveform
 SILENCE = -90.0
+FORMATS = {"wav": "FLOAT", "flac": "PCM_24"}  # of the tracks; FLAC is cut above 0 dB
 ALMOST_NOTHING = 0.003  # -50 dB: a track quieter than this is drawn flat, not magnified
 
 
@@ -31,7 +32,7 @@ def read(file: Path, start: int = 0, count: int = -1) -> np.ndarray:
 
 
 def write(file: Path, audio: np.ndarray) -> None:
-    sf.write(file, audio, SAMPLE_RATE, "FLOAT")
+    sf.write(file, audio, SAMPLE_RATE, FORMATS[file.suffix[1:]])
 
 
 def decibels(value: float) -> float:

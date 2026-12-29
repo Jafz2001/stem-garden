@@ -8,7 +8,7 @@ from pathlib import Path
 
 from stem_garden import audio, best, choir, models, system
 from stem_garden.songs import MODELS, WORK, Song
-from stem_garden.stages import STAGES, TRACKS, Stage
+from stem_garden.stages import STAGES, Stage
 
 # audio-separator rescales stems that go over 1.0, which breaks the balance between tracks.
 # Each stage goes in at half volume, and its results come back doubled.
@@ -172,7 +172,7 @@ def _run_stage(song: Song, stage: Stage, splitter: Splitter, progress: Progress)
         measures = {}
         for key, sound in sounds.items():
             sound /= HEADROOM
-            file = song.folder / TRACKS[key].file
+            file = song.place(key)
             file.parent.mkdir(exist_ok=True)
             audio.write(file, sound)
             measures[key] = audio.measure(sound)

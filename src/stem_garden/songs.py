@@ -31,7 +31,8 @@ class Song:
         self._load()
 
     def _load(self) -> None:
-        self.data = {"best": False} | json.loads(system.insist((self.folder / RECORD).read_bytes))  # the first ones lack it
+        saved = json.loads(system.insist((self.folder / RECORD).read_bytes))
+        self.data = {"best": False, "format": "wav"} | saved  # the first ones lack them
         if self.active and not self.process() and time.time() - self.data["requested"] > STARTUP:
             self.data.update(state="error", error="the process closed before finishing", progress=None)
 
@@ -87,7 +88,11 @@ class Song:
     def file(self, key: str) -> Path:
         if key not in self.data["tracks"]:
             raise ValueError(f"{self.id} has no “{key}” track; it has: {', '.join(self.data['tracks'])}")
-        return self.folder / TRACKS[key].file
+        return self.place(key)
+
+    def place(self, key: str) -> Path:
+        """Where the track goes, even if it is not there yet."""
+        return self.folder / f"{TRACKS[key].path}.{self.data['format']}"
 
     def add_tracks(self, measures: dict[str, dict]) -> None:
         every = self.data["tracks"] | measures
@@ -144,14 +149,14 @@ def _write(folder: Path, data: dict) -> None:
 
 
 def create(source: Path, name: str | None = None, best: bool | None = None) -> Song:
-    """Registers a song, in the quality of the settings unless another is given. If the same file was already there in that
-    quality, returns the existing one."""
+    """Registers a song, in the format of the settings and in their quality, unless another is given. If the same file was
+    already there like that, returns the existing one."""
     chosen = settings.read()
     best, output = chosen["best"] if best is None else best, Path(chosen["output"])
     source = Path(source)
     if not source.is_file():
         raise ValueError(f"there is no file {source}")
-    fingerprint = hashlib.sha1(source.read_bytes()).hexdigest() + "-best" * best
+    fingerprint = hashlib.sha1(source.read_bytes()).hexdigest() + "-best" * best + "-flac" * (chosen["format"] == "flac")
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", name or source.stem)[:MAX_NAME].strip(" .") or "Song"
     folder, copy = output / name, 1
     while folder.exists():
@@ -166,7 +171,8 @@ def create(source: Path, name: str | None = None, best: bool | None = None) -> S
         sound = audio.read(original)
         _write(folder, {
             "name": name, "duration": round(len(sound) / audio.SAMPLE_RATE, 2), "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "fingerprint": fingerprint, "best": best, "parts": [], "state": "new", "error": None, "progress": None,
+            "fingerprint": fingerprint, "best": best, "format": chosen["format"], "parts": [],
+            "state": "new", "error": None, "progress": None,
             "requested": 0, "shape": audio.measure(sound)["shape"], "tracks": {},
         })
     except BaseException:

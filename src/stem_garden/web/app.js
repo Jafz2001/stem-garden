@@ -340,13 +340,11 @@ function showChoice() {
   $('all').textContent = allChosen() ? 'Only the vocals' : 'Everything';
 }
 
-const buds = (tracks) => h('span', { class: 'flowers' }, tracks.map((track) =>
-  h('span', { data: { track } }, flower(track, IN_BLOOM), h('small', {}, CATALOG[track].name))));
-
 const bed = ({ key, source, tracks }) => h('label', {},
   h('input', { type: 'checkbox', name: 'parts', value: key, checked: true, disabled: !source }),  // the first is always needed
   h('strong', {}, OPTIONS[key][0]),
-  buds(tracks.filter((track) => !['rhythm', 'cymbals', 'unbowed', 'bleed'].includes(track))));
+  h('span', { class: 'flowers' }, tracks.filter((track) => !['rhythm', 'cymbals', 'unbowed', 'bleed'].includes(track)).map((track) =>
+    h('span', { data: { track } }, flower(track, IN_BLOOM), h('small', {}, CATALOG[track].name)))));
 
 const split = attempt(async (file, chosen) => {
   uploads.set(file.name, 0);
@@ -358,11 +356,6 @@ const split = attempt(async (file, chosen) => {
     await refresh();
   }
 });
-
-// Settings
-
-/** What the best quality adds to a song split whole. */
-const extraSeconds = () => stages.reduce((sum, { best, seconds }) => sum + (best === null ? 0 : best ? seconds : -seconds), 0);
 
 // Updates
 
@@ -402,21 +395,27 @@ $('parts').append(...parts.map(bed));
 $('quality').append(h('label', {},
   h('input', { type: 'checkbox', id: 'best' }),
   h('strong', {}, 'Best quality'),
-  h('small', {}, `Better vocals, drums and bass, for every new song. It adds about ${Math.round(extraSeconds() / 60)} minutes to a
-    6-minute song on an RTX 3060, and hours without a graphics card. The first time it downloads 4\u00a0GB.`),
-  buds(['vocals', 'drums', 'bass'])));
+  h('small', {}, 'Cleaner vocals, drums and bass. Takes about twice as long.'),
+  h('span', { class: 'flowers' }, ['vocals', 'drums', 'bass'].map((track) => h('span', { data: { track } }, flower(track, IN_BLOOM))))));
 $('settings').onclick = attempt(async () => {
-  const { best, output } = await read(['settings']);
+  const { best, format, output } = await read(['settings']);
   $('best').checked = best;
-  $('output').value = output;
+  $('format').querySelector(`[value=${format}]`).checked = true;
+  $('output').value = $('output').defaultValue = output;
+  $('moved').hidden = true;
   $('problem').textContent = '';
   $('choices').showModal();
 });
+$('output').oninput = ({ target }) => { $('moved').hidden = target.value === target.defaultValue; };
 $('leave').onclick = () => $('choices').close();
 $('choices').onsubmit = async (e) => {
   e.preventDefault();
   try {
-    await send('POST', ['settings'], { output: $('output').value, ...($('best').checked && { best: true }) });
+    await send('POST', ['settings'], {
+      output: $('output').value,
+      format: $('format').querySelector(':checked').value,
+      ...($('best').checked && { best: true }),
+    });
     $('choices').close();
     await refresh();
   } catch ({ message }) {

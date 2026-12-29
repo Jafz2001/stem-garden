@@ -161,7 +161,7 @@ fieldset label:has(:disabled) { cursor: default; }
 fieldset label:has(:focus-visible) { outline: 3px solid var(--cobalt); outline-offset: 2px; }
 fieldset input { position: absolute; opacity: 0; pointer-events: none; }
 fieldset strong { font-size: 16px; }
-#choices { width: min(620px, calc(100vw - 32px)); }
+#choices { width: min(540px, calc(100vw - 32px)); }
 #choices form { grid-template-rows: none; gap: 14px; }
 #choices header { margin: 0 4px; }
 #choices > form > label { display: grid; gap: 6px; padding: 0 14px; }
@@ -171,9 +171,13 @@ fieldset strong { font-size: 16px; }
 #problem::first-letter { text-transform: uppercase; }
 #problem:empty { display: none; }
 #quality label { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 14px; }
-#quality input { position: static; opacity: 1; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--stem); }
-#quality label > small { grid-column: 2; }
-#quality .flowers { grid-area: 1 / 3 / span 2; align-self: center; }
+#format { grid-template-columns: 1fr 1fr; }
+#format legend { padding: 0 14px 6px; color: var(--soft); font-weight: 600; }
+#format label { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+:is(#quality, #format) input { position: static; opacity: 1; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--stem); }
+:is(#quality, #format) label > small { grid-column: 2; text-wrap: balance; }
+#quality .flowers { grid-area: 1 / 3 / span 2; align-self: center; flex-wrap: nowrap; }
+#quality .flowers > span { width: 36px; }
 .flowers { display: flex; flex-wrap: wrap; gap: 4px 2px; }
 .flowers > span { width: 54px; display: grid; justify-items: center; gap: 2px; text-align: center; }
 .flowers .flower { width: 36px; height: 36px; }

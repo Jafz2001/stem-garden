@@ -35,7 +35,7 @@ run installs everything and downloads the models, which can take several minutes
 2. **Follow the progress** with the last line: `total` goes from 0 to 1 and `remaining` is seconds left. Standard error only
    carries library warnings.
 3. **Use the paths** in the last line: `{"event": "done", "tracks": {"vocals": {"file": "…", "level": -29.2}}}`. They are
-   stereo 44.1 kHz float WAV files, all the same length and aligned with the song.
+   stereo 44.1 kHz files, float WAV or 24-bit FLAC as the page's settings say, all the same length and aligned with the song.
 
 - If it exits with code 1, the last line is `{"event": "error", "error": "…"}`.
 - Repeating a command is safe: what is already separated is not done again. Asking for more parts only does the new ones.

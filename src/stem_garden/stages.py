@@ -11,8 +11,9 @@ class Track:
     parent: str | None = None  # track it comes from; None = the song
 
     @property
-    def file(self) -> str:
-        return f"{self.folder}/{self.name}.wav" if self.folder else f"{self.name}.wav"
+    def path(self) -> str:
+        """Inside the song's folder, without the extension."""
+        return f"{self.folder}/{self.name}" if self.folder else self.name
 
 
 @dataclass(frozen=True)

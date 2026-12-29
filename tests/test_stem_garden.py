@@ -271,11 +271,14 @@ def test_the_web_from_start_to_finish(web, tune):
 def test_the_settings_hold_for_every_new_song(web, tune, tmp_path, monkeypatch):
     monkeypatch.delenv("STEM_GARDEN_OUTPUT")
     chosen = tmp_path / "Mis canciones"
-    assert web("POST", "/api/settings?output=songs")[0] == 400
+    assert web("POST", "/api/settings?format=wav&output=songs")[0] == 400
+    assert web("POST", f"/api/settings?format=mp3&output={quote(str(chosen))}")[0] == 400
     assert json.loads(web("GET", "/api/settings")[1])["best"] is False
-    assert web("POST", f"/api/settings?best=true&output={quote(str(chosen))}")[0] == 200
+    assert web("POST", f"/api/settings?best=true&format=flac&output={quote(str(chosen))}")[0] == 200
     web("POST", "/api/songs?parts=vocals&name=Tune.wav", tune.read_bytes())
-    assert songs.find("Tune").folder == chosen / "Tune" and songs.find("Tune").data["best"]
+    song = songs.find("Tune")
+    assert song.data["best"] and song.file("vocals") == chosen / "Tune" / "Vocals.flac"
+    assert sf.info(song.file("vocals")).subtype == "PCM_24"
 
 
 def test_the_web_rejects_outsiders(web, tune, output):

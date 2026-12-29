@@ -57,8 +57,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def start(self):
         self._json({
-            "stages": [{"key": s.key, "part": s.part, "name": s.name, "source": s.source, "tracks": s.tracks, "best": s.best,
-                        "seconds": s.seconds}
+            "stages": [{"key": s.key, "part": s.part, "name": s.name, "source": s.source, "tracks": s.tracks, "best": s.best}
                        for s in STAGES],
             "tracks": {k: {"name": t.name, "parent": t.parent} for k, t in TRACKS.items()},
             "sampleRate": audio.SAMPLE_RATE,
@@ -68,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
         self._json(settings.read())
 
     def change_settings(self):
-        settings.change("best" in self.query, self.query.get("output", ""))
+        settings.change("best" in self.query, self.query["format"], self.query["output"])
         self.settings()
 
     def list(self):

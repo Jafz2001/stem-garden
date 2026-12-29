@@ -36,13 +36,13 @@ folder.
 - **Open a flower** to see what is inside: the voices, the choir, the guitars, the kit, the percussion.
 - **The tracks are saved** in `output/<song>/`: the main ones at the top, like `Drums.wav`, and their pieces in folders, like
   `Drums/Kick.wav`. Clicking the path opens the folder.
-- **Settings** has the best quality and the folder where the songs are saved.
+- **Settings** has the best quality, the file format (WAV or FLAC) and the folder where the songs are saved.
 
 Songs are separated one at a time; the rest wait their turn.
 
 ![Choosing what to separate: each part opens or closes its flowers](docs/choosing.png)
 
-![The settings: the best quality and the folder of the songs](docs/settings.png)
+![The settings: the best quality, the file format and the songs folder](docs/settings.png)
 
 ## What it separates
 
@@ -69,8 +69,8 @@ licence):
 Splitting a song again after changing it gives a second copy, so both can be compared. Its models take 4 GB more, downloaded
 the first time it is used. Without a graphics card it takes hours.
 
-- **Sound:** every track is a stereo WAV at 44.1 kHz, 32-bit float. That is what the models work at: a song at 48 or 96 kHz is
-  converted. All the tracks have the length of the song and start with it.
+- **Sound:** every track is stereo at 44.1 kHz, in 32-bit float WAV or 24-bit FLAC. The models work at that
+  rate: a song at 48 or 96 kHz is converted. All the tracks have the length of the song and start with it.
 - **Time and VRAM** are measured on an RTX 3060 with a 6-minute song. Everything together takes about 10 minutes.
 - **Quality** is the signal-to-distortion ratio in the public MVSEP tests for
   [instruments](https://mvsep.com/quality_checker/multisong_leaderboard) and
@@ -88,7 +88,7 @@ the first time it is used. Without a graphics card it takes hours.
 |---|---|---|
 | Graphics card | none, but it is far slower | NVIDIA with 4 GB of VRAM or more |
 | Memory | 8 GB | 16 GB |
-| Free disk | 13 GB, or 17 GB with the best quality, plus 0.7 GB per minute of music with every track | |
+| Free disk | 13 GB, or 17 GB with the best quality, plus 0.7 GB per minute of music with every track, or a third of that in FLAC | |
 | System | 64-bit Windows, macOS or Linux | |
 
 The minimum memory and the 4 GB card are estimates from what it uses at its peak: 4.8 GB of memory and 2 GB of VRAM, or 3.4 GB
