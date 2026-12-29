@@ -63,9 +63,18 @@ ln -s "$PWD/skills/stems" ~/.claude/skills/stems
 
 Pruebas: `.venv/bin/python -m pip install -e ".[pruebas]"`, y luego `.venv/bin/python -m pytest` y `.venv/bin/ruff check .`
 
-## Créditos
+## Licencia y créditos
 
-La separación la hace [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) con los modelos MelBand
-RoFormer Vocals (Kimberley Jensen), BS-RoFormer SW (jarredou) y MDX23C DrumSep (aufr33 y jarredou). Los modelos no vienen en
-este repositorio y cada uno tiene sus propias condiciones de uso. La letra es
+El código de este repositorio tiene licencia [MIT](LICENSE). La separación la hace
+[audio-separator](https://github.com/nomadkaraoke/python-audio-separator), también MIT. La letra es
 [Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk), con licencia SIL Open Font.
+
+Los modelos no vienen aquí: se bajan de sus publicaciones la primera vez, y la licencia MIT de este código no los cubre.
+
+| Modelo | Para qué | Licencia de los pesos |
+|---|---|---|
+| [MelBand RoFormer Vocals](https://huggingface.co/KimberleyJSN/melbandroformer), de Kimberley Jensen | Voz e instrumental | MIT |
+| BS-RoFormer SW, difundido por jarredou | Instrumentos | Sin licencia publicada |
+| MDX23C DrumSep, de aufr33 y jarredou | Piezas de la batería | Sin licencia publicada |
+
+Si vas a usar los dos últimos en algo comercial, pide permiso a sus autores.

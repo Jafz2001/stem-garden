@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=70"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "stems"
 version = "1.0.0"
 description = "Separa canciones en voz, instrumentos y piezas de batería, con interfaz web o desde la terminal"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
 # La variante [cpu] es solo de onnxruntime: estos modelos corren en torch, que sí usa la gráfica.
 dependencies = ["audio-separator[cpu]==0.49.1", "audioread", "numpy", "soundfile>=0.12"]
 
