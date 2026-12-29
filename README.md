@@ -60,7 +60,7 @@ Songs are separated one at a time; the rest wait their turn.
 | | Vocals | Instrumental | Bass | Drums with percussion | Everything, 6-minute song | VRAM |
 |---|---|---|---|---|---|---|
 | Normal | 11.5 | 17.8 | 14.6 | 14.1 | 10 min | 2.0 GB |
-| Best quality | 12.7 | 19.0 | 16.1 | 15.4 | @T min | @V GB |
+| Best quality | 12.7 | 19.0 | 16.1 | 15.4 | 19 min | 3.4 GB |
 
 It is saved as another song, so both can be compared. Its models take 4 GB more, downloaded the first time it is used. Without a
 graphics card it takes hours.
@@ -87,7 +87,7 @@ graphics card it takes hours.
 | Free disk | 13 GB, or 17 GB with the best quality, plus 0.7 GB per minute of music with every track | |
 | System | 64-bit Windows, macOS or Linux | |
 
-The minimum memory and the 4 GB card are estimates from what it uses at its peak: 4.8 GB of memory and 2 GB of VRAM. Without a
+The minimum memory and the 4 GB card are estimates from what it uses at its peak: 4.8 GB of memory and 2 GB of VRAM, or 3.4 GB in the best quality. Without a
 graphics card, an 18-core Xeon took 3 times the length of the song for the vocals alone; everything would take about 25 times.
 
 ## From the terminal or with an agent
