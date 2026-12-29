@@ -3,6 +3,7 @@ import argparse
 import json
 import signal
 import sys
+import warnings
 from pathlib import Path
 
 from stems import engine, songs, system
@@ -134,6 +135,7 @@ def _interrupt(*_):
 def main() -> None:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")  # Windows uses another one when writing to a file or another program
+    warnings.simplefilter("ignore")  # they come from the libraries and are of no use here
     system.ensure_ffmpeg()
     signal.signal(signal.SIGTERM, _interrupt)  # cancelling cleans up just like Ctrl+C
     args = _parser().parse_args(sys.argv[1:] or ["open"])

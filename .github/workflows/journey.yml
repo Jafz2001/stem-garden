@@ -48,6 +48,7 @@ jobs:
           "ver:"; cmd /c "stems.bat show `"Canción ñ`" --json > ver.json"; Get-Content ver.json -Encoding utf8 | ForEach-Object { $_.Substring(0, 200) }
           Invoke-RestMethod -Method Delete -Headers $h $c | Out-Null; "queda en output: $((Get-ChildItem output).Name)"
           Get-Content web.log
+          if ($e.state -ne "done" -or -not $foto) { throw "the split did not finish" }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: fotos, path: "${{ runner.temp }}/*.png" }

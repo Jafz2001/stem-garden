@@ -155,11 +155,13 @@ function draw() {
     return showTransport();
   }
   if (isActive(s) && s.depth === 'drums') opened.add(s.id);
+  const hasTracks = tracksOf(s).length > 0;
   $('song').replaceChildren(
-    h('header', { class: 'title' }, h('h2', {}, s.name), button('Delete', remove(s), 'link'), button(s.folder, showFolder(s), 'link folder')),
-    status(s) || '', garden(s));
+    h('header', { class: 'title' }, h('h2', {}, s.name), button('Delete', remove(s), 'link'),
+      button(s.folder, showFolder(s), 'link folder')),
+    status(s) || '', hasTracks ? garden(s) : '');
   observer.disconnect();
-  observer.observe($('plant'));
+  if (hasTracks) observer.observe($('plant'));
   player.load(s, Object.keys(s.tracks).filter((key) => key !== 'instrumental' || !s.tracks.drums));
   showWhatIsHeard(s);
   if (isActive(s)) showProgress(s);

@@ -50,7 +50,8 @@ def _open_separator(folder: Path, report: Report):
 
         def update(self, amount):
             self.done += amount
-            report(self.phase, self.done / self.total if self.total else 0)
+            # A compressed download counts more bytes than the total it announced.
+            report(self.phase, min(1, self.done / self.total) if self.total else 0)
 
         def close(self):
             pass
