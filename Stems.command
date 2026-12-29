@@ -1,3 +1,3 @@
 #!/bin/sh
-# Doble clic en Mac: abre la interfaz.
-exec "$(dirname "$0")/stems" abrir
+# Double click on a Mac: opens the page.
+exec "$(dirname "$0")/stems"

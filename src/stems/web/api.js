@@ -1,33 +1,33 @@
-// Conversación con el servidor local.
-const CERRADO = 'Stems está cerrado. Ábrelo de nuevo para seguir';
+// Talks to the local server.
+const CLOSED = 'Stems is closed. Open it again to continue';
 
-const url = (ruta, consulta = {}) => {
-  const texto = new URLSearchParams(consulta).toString();
-  return `/api/${ruta.map(encodeURIComponent).join('/')}${texto && '?' + texto}`;
+const url = (route, query = {}) => {
+  const text = new URLSearchParams(query).toString();
+  return `/api/${route.map(encodeURIComponent).join('/')}${text && '?' + text}`;
 };
 
-async function pedir(ruta, consulta, opciones) {
-  const respuesta = await fetch(url(ruta, consulta), opciones).catch(() => { throw new Error(CERRADO); });
-  if (respuesta.ok) return respuesta;
-  const { error } = await respuesta.json().catch(() => ({ error: `el servidor respondió ${respuesta.status}` }));
+async function request(route, query, options) {
+  const response = await fetch(url(route, query), options).catch(() => { throw new Error(CLOSED); });
+  if (response.ok) return response;
+  const { error } = await response.json().catch(() => ({ error: `the server answered ${response.status}` }));
   throw new Error(error);
 }
 
-export const leer = async (ruta) => (await pedir(ruta)).json();
+export const read = async (route) => (await request(route)).json();
 
-export const mandar = async (metodo, ruta, consulta) =>
-  (await pedir(ruta, consulta, { method: metodo, headers: { 'X-Stems': '1' } })).json();
+export const send = async (method, route, query) =>
+  (await request(route, query, { method, headers: { 'X-Stems': '1' } })).json();
 
-export const sonido = async (ruta, consulta) => (await pedir(ruta, consulta)).arrayBuffer();
+export const sound = async (route, query) => (await request(route, query)).arrayBuffer();
 
-// fetch no informa cuánto va subido; XMLHttpRequest sí.
-export const subir = (archivo, hasta, alAvanzar) => new Promise((listo, falla) => {
-  const pedido = new XMLHttpRequest();
-  pedido.open('POST', url(['canciones'], { nombre: archivo.name, hasta }));
-  pedido.setRequestHeader('X-Stems', '1');
-  pedido.responseType = 'json';
-  pedido.upload.onprogress = (e) => alAvanzar(e.loaded / e.total);
-  pedido.onload = () => pedido.status === 200 ? listo(pedido.response) : falla(new Error(pedido.response?.error ?? 'no se pudo subir'));
-  pedido.onerror = () => falla(new Error(CERRADO));
-  pedido.send(archivo);
+// fetch does not tell how much has been uploaded; XMLHttpRequest does.
+export const upload = (file, depth, onProgress) => new Promise((resolve, reject) => {
+  const post = new XMLHttpRequest();
+  post.open('POST', url(['songs'], { name: file.name, depth }));
+  post.setRequestHeader('X-Stems', '1');
+  post.responseType = 'json';
+  post.upload.onprogress = (e) => onProgress(e.loaded / e.total);
+  post.onload = () => post.status === 200 ? resolve(post.response) : reject(new Error(post.response?.error ?? 'the upload failed'));
+  post.onerror = () => reject(new Error(CLOSED));
+  post.send(file);
 });

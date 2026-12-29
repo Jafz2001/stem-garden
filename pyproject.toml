@@ -5,15 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "stems"
 version = "1.0.0"
-description = "Separa canciones en voz, instrumentos y piezas de batería, con interfaz web o desde la terminal"
+description = "Splits songs into vocals, instruments and drum pieces, from a web page or the terminal"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-# La variante [cpu] es solo de onnxruntime: estos modelos corren en torch, que sí usa la gráfica.
+# The [cpu] variant only concerns onnxruntime: these models run on torch, which does use the graphics card.
 dependencies = ["audio-separator[cpu]==0.49.1", "audioread", "imageio-ffmpeg", "numpy", "soundfile>=0.12"]
 
 [project.optional-dependencies]
-pruebas = ["pytest", "ruff"]
+tests = ["pytest", "ruff"]
 
 [project.scripts]
 stems = "stems.cli:main"
@@ -26,7 +26,7 @@ stems = ["web/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
-testpaths = ["pruebas"]
+testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 130

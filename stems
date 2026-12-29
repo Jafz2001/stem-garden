@@ -1,19 +1,20 @@
 #!/bin/sh
-# Lanzador para Mac, Linux y Git Bash: instala lo que falta la primera vez y pasa la orden. Sin orden, abre la interfaz.
+# Launcher for Mac, Linux and Git Bash: installs what is missing the first time and passes the command on.
+# With no command, it opens the page.
 set -e
-RAIZ="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
-VENV="$RAIZ/.venv"
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+VENV="$ROOT/.venv"
 case "$(uname -s)" in MINGW*|MSYS*) PY="$VENV/Scripts/python.exe" ;; *) PY="$VENV/bin/python" ;; esac
-if ! cmp -s "$RAIZ/pyproject.toml" "$VENV/listo"; then
-  echo "Preparando Stems, solo la primera vez. Baja entre 3 y 5 GB…" >&2
-  UV="$(command -v uv || echo "$RAIZ/.uv/uv")"
+if ! cmp -s "$ROOT/pyproject.toml" "$VENV/ready"; then
+  echo "Setting up Stems, first time only. This downloads 3 to 5 GB..." >&2
+  UV="$(command -v uv || echo "$ROOT/.uv/uv")"
   if [ ! -x "$UV" ]; then
-    INSTALADOR=https://astral.sh/uv/install.sh
-    { curl -LsSf $INSTALADOR || wget -qO- $INSTALADOR; } | UV_UNMANAGED_INSTALL="$RAIZ/.uv" sh >&2
+    INSTALLER=https://astral.sh/uv/install.sh
+    { curl -LsSf $INSTALLER || wget -qO- $INSTALLER; } | UV_UNMANAGED_INSTALL="$ROOT/.uv" sh >&2
   fi
   [ -x "$PY" ] || "$UV" venv -q --python 3.12 "$VENV"
-  "$UV" pip install --python "$PY" --torch-backend auto -e "$RAIZ" >&2
-  cp "$RAIZ/pyproject.toml" "$VENV/listo"
-  "$PY" -m stems modelos || echo "Los modelos que faltan se bajan al usarlos." >&2
+  "$UV" pip install --python "$PY" --torch-backend auto -e "$ROOT" >&2
+  cp "$ROOT/pyproject.toml" "$VENV/ready"
+  "$PY" -m stems models || echo "Any missing model will be downloaded when it is needed." >&2
 fi
 exec "$PY" -m stems "$@"

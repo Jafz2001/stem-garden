@@ -12,24 +12,24 @@ everything and downloads the models, which can take several minutes.
 1. **Separate** in the background, with the smallest depth that does the job:
 
    ```sh
-   <repo>/stems separar "/path/song.flac" --hasta voz --json
+   <repo>/stems split "/path/song.flac" --depth vocals --json
    ```
 
-   | `--hasta` | Gives |
+   | `--depth` | Gives |
    |---|---|
-   | `voz` | voz (vocals), instrumental |
-   | `instrumentos` (default) | also bateria (drums), bajo (bass), guitarra, piano, otros (other), restos (vocal leftovers) |
-   | `piezas` | also bombo (kick), caja (snare), toms, hihat, ride, crash |
+   | `vocals` | vocals, instrumental |
+   | `instruments` (default) | also drums, bass, guitar, piano, other, bleed (vocal leftovers) |
+   | `drums` | also kick, snare, toms, hihat, ride, crash |
 
-2. **Follow the progress** with the last line: `total` goes from 0 to 1 and `restante` is seconds left. Standard error only
+2. **Follow the progress** with the last line: `total` goes from 0 to 1 and `remaining` is seconds left. Standard error only
    carries library warnings.
-3. **Use the paths** in the last line: `{"evento": "lista", "pistas": {"voz": {"archivo": "…", "nivel": -29.2}}}`. They are
+3. **Use the paths** in the last line: `{"event": "done", "tracks": {"vocals": {"file": "…", "level": -29.2}}}`. They are
    stereo 44.1 kHz float WAV files, all the same length and aligned with the song.
 
-- If it exits with code 1, the last line is `{"evento": "error", "error": "…"}`.
+- If it exits with code 1, the last line is `{"event": "error", "error": "…"}`.
 - Repeating a command is safe: what is already separated is not done again. A greater depth continues from where it stopped.
-- Children add up to their parent: voz + instrumental is the song, and bateria + bajo + guitarra + piano + otros + restos is
-  the instrumental. Do not add a track to its own children.
-- `nivel` below -60 dB means the instrument is barely in the song.
+- Children add up to their parent: vocals + instrumental is the song, and drums + bass + guitar + piano + other + bleed is the
+  instrumental. Do not add a track to its own children.
+- `level` below -60 dB means the instrument is barely in the song.
 - Songs are separated one at a time; if another is running, this one waits its turn.
-- `<repo>/stems lista --json` and `ver "<id>" --json` show what already exists. `cancelar "<id>"` stops one.
+- `<repo>/stems list --json` and `show "<id>" --json` show what already exists. `cancel "<id>"` stops one.

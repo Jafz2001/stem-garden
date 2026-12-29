@@ -1,7 +1,7 @@
 # Stems
 
 Splits a song into vocals, drums, bass, guitar, piano and other, and the drums into kick, snare, toms, hi-hat, ride and
-crash. It runs entirely on your computer, from a web page or from the terminal. The interface is in Spanish.
+crash. It runs entirely on your computer, from a web page or from the terminal.
 
 ![The song grows like a plant and each instrument opens its own flower](docs/stems.png)
 
@@ -31,7 +31,7 @@ folder.
 
 - **Drop a song** on the page and choose how far to separate it. You can go further later, from where it stopped.
 - **Click a flower** to hear only that track, and **the root** to hear everything. Switching keeps the same second.
-- **The tracks are saved** in `salida/<song>/` as 44.1 kHz WAV files. Clicking the path opens the folder.
+- **The tracks are saved** in `output/<song>/` as 44.1 kHz WAV files. Clicking the path opens the folder.
 
 On an RTX 3060, a 4-minute song takes about 2 minutes. On an M1 Mac, about 30. Songs are separated one at a time; the rest
 wait their turn.
@@ -41,15 +41,15 @@ wait their turn.
 On Windows, use `stems.bat` instead of `./stems`.
 
 ```sh
-./stems separar song.flac                    # vocals and instruments
-./stems separar song.flac --hasta piezas     # also the drum pieces; --hasta voz, only vocals and instrumental
-./stems lista                                # songs and their state
-./stems ver "song"                           # its tracks, with loudness and path
-./stems cancelar "song"
-./stems modelos                              # downloads any missing model
+./stems split song.flac                    # vocals and instruments
+./stems split song.flac --depth drums      # also the drum pieces; --depth vocals, only vocals and instrumental
+./stems list                               # songs and their state
+./stems show "song"                        # its tracks, with loudness and path
+./stems cancel "song"
+./stems models                             # downloads any missing model
 ```
 
-With `--json`, `separar`, `lista` and `ver` print one JSON line per event. Whatever you start in the terminal shows up on
+With `--json`, `split`, `list` and `show` print one JSON line per event. Whatever you start in the terminal shows up on
 the page, and the other way round. Repeating a finished song does not process it again: you get what is already there.
 
 [`skills/stems`](skills/stems/SKILL.md) teaches Claude Code to use it. To have it in all your projects:
@@ -62,16 +62,16 @@ ln -s "$PWD/skills/stems" ~/.claude/skills/stems
 
 | File | What it does |
 |---|---|
-| `etapas.py` | The stages, their models and the tracks each one gives |
-| `motor.py` | Separates and reports progress |
-| `canciones.py` | The saved songs. Each one keeps its state in `stems.json` |
+| `stages.py` | The stages, their models and the tracks each one gives |
+| `engine.py` | Splits and reports progress |
+| `songs.py` | The saved songs. Each one keeps its state in `stems.json` |
 | `audio.py` | Reads, converts and measures sound |
-| `sistema.py` | What differs between Windows, Mac and Linux |
-| `cli.py`, `servidor.py`, `web/` | The terminal and the page |
+| `system.py` | What differs between Windows, Mac and Linux |
+| `cli.py`, `server.py`, `web/` | The terminal and the page |
 
-`STEMS_SALIDA` and `STEMS_MODELOS` change the folders for songs and models.
+`STEMS_OUTPUT` and `STEMS_MODELS` change the folders for songs and models.
 
-Every change is tested on Windows, Mac and Linux with [GitHub Actions](.github/workflows/pruebas.yml): a clean install, the
+Every change is tested on Windows, Mac and Linux with [GitHub Actions](.github/workflows/tests.yml): a clean install, the
 tests and a separation with the real models.
 
 ## License and credits

@@ -1,41 +1,41 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stems</title>
-<link rel="icon" href="icono.svg">
-<link rel="stylesheet" href="estilo.css">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="barra">
-  <h1><img src="icono.svg" alt="" width="34" height="34">Stems</h1>
-  <button type="button" class="principal" id="agregar">Separar canción</button>
+<header class="topbar">
+  <h1><img src="icon.svg" alt="" width="34" height="34">Stems</h1>
+  <button type="button" class="primary" id="add">Split a song</button>
 </header>
-<div class="taller">
-  <nav id="ramos" aria-label="Canciones"></nav>
-  <main id="cancion"></main>
+<div class="workspace">
+  <nav id="library" aria-label="Songs"></nav>
+  <main id="song"></main>
 </div>
-<footer id="transporte" hidden>
-  <button type="button" id="tocar" aria-label="Tocar"></button>
-  <div id="que-suena" aria-live="polite"></div>
-  <output id="tiempo">0:00</output>
-  <input type="range" id="posicion" min="0" step="0.1" value="0" aria-label="Posición en la canción">
-  <output id="duracion">0:00</output>
+<footer id="transport" hidden>
+  <button type="button" id="play" aria-label="Play"></button>
+  <div id="now-playing" aria-live="polite"></div>
+  <output id="time">0:00</output>
+  <input type="range" id="position" min="0" step="0.1" value="0" aria-label="Position in the song">
+  <output id="duration">0:00</output>
 </footer>
-<input type="file" id="archivos" accept="audio/*,video/*" multiple hidden>
-<dialog id="preguntar" aria-labelledby="pregunta">
+<input type="file" id="files" accept="audio/*,video/*" multiple hidden>
+<dialog id="ask" aria-labelledby="question">
   <form method="dialog">
-    <h2 id="pregunta">¿Hasta dónde la separamos?</h2>
-    <p id="elegidas"></p>
-    <fieldset id="profundidades"></fieldset>
-    <div class="botones">
-      <button value="">Volver</button>
-      <button value="separar" class="principal">Separar</button>
+    <h2 id="question">How far should we split it?</h2>
+    <p id="chosen"></p>
+    <fieldset id="depths"></fieldset>
+    <div class="buttons">
+      <button value="">Back</button>
+      <button value="split" class="primary">Split</button>
     </div>
   </form>
 </dialog>
-<p id="aviso" role="status" hidden></p>
+<p id="notice" role="status" hidden></p>
 <script type="module" src="app.js"></script>
 </body>
 </html>

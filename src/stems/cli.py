@@ -1,147 +1,148 @@
-"""Uso desde la terminal. Con --json, la salida es una línea JSON por evento, pensada para agentes."""
+"""Use from the terminal. With --json, the output is one JSON line per event, meant for agents."""
 import argparse
 import json
 import signal
 import sys
 from pathlib import Path
 
-from stems import canciones, motor, sistema
-from stems.etapas import PROFUNDIDADES
+from stems import engine, songs, system
+from stems.stages import DEPTHS
 
-ANCHO = 28
-FASES = {"cargando": "cargando el modelo", "bajando": "bajando el modelo (solo la primera vez)", "separando": ""}
-
-
-def _linea(datos: dict) -> None:
-    print(json.dumps(datos, ensure_ascii=False), flush=True)
+WIDTH = 28
+PHASES = {"loading": "loading the model", "downloading": "downloading the model (first time only)", "splitting": ""}
 
 
-def _barra(avance: dict) -> None:
-    detalle = FASES[avance["fase"]] or (f"quedan {_reloj(avance['restante'])}" if avance["restante"] is not None else "")
-    _pintar(avance["total"], f"{avance['nombre']}  {detalle}")
+def _line(data: dict) -> None:
+    print(json.dumps(data, ensure_ascii=False), flush=True)
 
 
-def _pintar(fraccion: float, texto: str) -> None:
-    lleno = round(ANCHO * fraccion)
-    print(f"\r{'█' * lleno}{'░' * (ANCHO - lleno)} {fraccion:4.0%}  {texto:60}", end="", file=sys.stderr, flush=True)
+def _bar(progress: dict) -> None:
+    left = progress["remaining"]
+    detail = PHASES[progress["phase"]] or (f"{_clock(left)} left" if left is not None else "")
+    _paint(progress["total"], f"{progress['name']}  {detail}")
 
 
-def _reloj(segundos: float) -> str:
-    return f"{int(segundos) // 60}:{int(segundos) % 60:02}"
+def _paint(fraction: float, text: str) -> None:
+    full = round(WIDTH * fraction)
+    print(f"\r{'█' * full}{'░' * (WIDTH - full)} {fraction:4.0%}  {text:60}", end="", file=sys.stderr, flush=True)
 
 
-def _separar_y_contar(cancion: canciones.Cancion, en_json: bool) -> None:
-    if en_json:
-        motor.separar(cancion, lambda avance: _linea({"evento": "avance", "id": cancion.id, **avance}))
+def _clock(seconds: float) -> str:
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02}"
+
+
+def _split_and_report(song: songs.Song, as_json: bool) -> None:
+    if as_json:
+        engine.split(song, lambda progress: _line({"event": "progress", "id": song.id, **progress}))
     else:
-        motor.separar(cancion, _barra)
+        engine.split(song, _bar)
         print(file=sys.stderr)
 
 
-def _mostrar(cancion: canciones.Cancion, en_json: bool) -> None:
-    resumen = cancion.resumen()
-    if en_json:
-        for medidas in (resumen, *resumen["pistas"].values()):
-            del medidas["forma"]  # solo sirve para dibujar
-        _linea({"evento": resumen["estado"], **resumen})
+def _show(song: songs.Song, as_json: bool) -> None:
+    summary = song.summary()
+    if as_json:
+        for measures in (summary, *summary["tracks"].values()):
+            del measures["shape"]  # only useful for drawing
+        _line({"event": summary["state"], **summary})
         return
-    print(f"{cancion.id}  ({_reloj(resumen['duracion'])}, {resumen['estado']})\n{cancion.carpeta}")
-    for clave, pista in resumen["pistas"].items():
-        print(f"  {clave:13} {pista['nivel']:6.1f} dB  {Path(pista['archivo']).name}")
+    print(f"{song.id}  ({_clock(summary['duration'])}, {summary['state']})\n{song.folder}")
+    for key, track in summary["tracks"].items():
+        print(f"  {key:13} {track['level']:6.1f} dB  {Path(track['file']).name}")
 
 
-def separar(args) -> None:
-    for ruta in args.canciones:
-        cancion = canciones.crear(ruta, args.hasta)
-        if cancion.pedir(args.hasta):
-            _separar_y_contar(cancion, args.json)
-        elif cancion.activa:
-            raise ValueError(f"«{cancion.id}» ya se está separando")
-        _mostrar(cancion, args.json)
+def split_songs(args) -> None:
+    for path in args.songs:
+        song = songs.create(path, args.depth)
+        if song.request(args.depth):
+            _split_and_report(song, args.json)
+        elif song.active:
+            raise ValueError(f"“{song.id}” is already being split")
+        _show(song, args.json)
 
 
-def continuar(args) -> None:
-    cancion = canciones.buscar(args.cancion)
-    if cancion.datos["estado"] == "espera":
-        motor.separar(cancion)
+def resume(args) -> None:
+    song = songs.find(args.song)
+    if song.data["state"] == "waiting":
+        engine.split(song)
 
 
-def lista(args) -> None:
-    for cancion in canciones.todas():
+def list_songs(args) -> None:
+    for song in songs.everything():
         if args.json:
-            resumen = cancion.resumen()
-            _linea({c: resumen[c] for c in ("id", "estado", "hasta", "duracion", "avance", "error", "carpeta")})
+            summary = song.summary()
+            _line({k: summary[k] for k in ("id", "state", "depth", "duration", "progress", "error", "folder")})
         else:
-            avance = cancion.datos["avance"]
-            cuanto = format(avance["total"], ".0%") if avance else ""
-            print(f"{cancion.datos['estado']:10} {cuanto:>4}  {cancion.id}")
+            progress = song.data["progress"]
+            amount = format(progress["total"], ".0%") if progress else ""
+            print(f"{song.data['state']:10} {amount:>4}  {song.id}")
 
 
-def ver(args) -> None:
-    _mostrar(canciones.buscar(args.cancion), args.json)
+def show(args) -> None:
+    _show(songs.find(args.song), args.json)
 
 
-def cancelar(args) -> None:
-    canciones.buscar(args.cancion).cancelar()
+def cancel(args) -> None:
+    songs.find(args.song).cancel()
 
 
-def modelos(args) -> None:
-    pintado = None
+def download_models(args) -> None:
+    painted = None
 
-    def mostrar(etapa, fraccion):
-        nonlocal pintado
-        if pintado != (pintado := (etapa.clave, int(fraccion * 100))):
-            _pintar(fraccion, f"Modelo: {etapa.nombre}")
-    motor.bajar_modelos(mostrar)
+    def paint(stage, fraction):
+        nonlocal painted
+        if painted != (painted := (stage.key, int(fraction * 100))):
+            _paint(fraction, f"Model: {stage.name}")
+    engine.download_models(paint)
     print(file=sys.stderr)
 
 
-def abrir(args) -> None:
-    from stems import servidor
-    servidor.abrir(args.puerto, args.navegador)
+def open_page(args) -> None:
+    from stems import server
+    server.serve(args.port, args.browser)
 
 
-def _argumentos() -> argparse.ArgumentParser:
-    raiz = argparse.ArgumentParser(prog="stems", description="Separa canciones en pistas. Sin orden, abre la interfaz.")
-    comun = argparse.ArgumentParser(add_help=False)
-    comun.add_argument("--json", action="store_true", help="una línea JSON por evento")
-    ordenes = raiz.add_subparsers(dest="orden", metavar="orden")
+def _parser() -> argparse.ArgumentParser:
+    root = argparse.ArgumentParser(prog="stems", description="Splits songs into tracks. With no command, opens the page.")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", help="one JSON line per event")
+    commands = root.add_subparsers(dest="command", metavar="command")
 
-    def orden(funcion, ayuda, padres=(comun,)):
-        nueva = ordenes.add_parser(funcion.__name__, help=ayuda, description=ayuda, parents=padres)
-        nueva.set_defaults(funcion=funcion)
-        return nueva
+    def command(name, action, text, parents=(common,)):
+        new = commands.add_parser(name, help=text, description=text, parents=parents)
+        new.set_defaults(action=action)
+        return new
 
-    o = orden(separar, "Separa una o más canciones y espera a que terminen")
-    o.add_argument("canciones", nargs="+", type=Path)
-    o.add_argument("--hasta", choices=PROFUNDIDADES, default="instrumentos", help="qué tan a fondo (por defecto: instrumentos)")
-    orden(lista, "Las canciones guardadas y su estado")
-    orden(ver, "Las pistas de una canción").add_argument("cancion")
-    orden(cancelar, "Detiene una separación en curso", ()).add_argument("cancion")
-    orden(continuar, "Sigue una canción en espera (lo usa la interfaz)", ()).add_argument("cancion")
-    orden(modelos, "Baja los modelos que falten, unos 2 GB en total", ())
-    o = orden(abrir, "Abre la interfaz en el navegador", ())
-    o.add_argument("--puerto", type=int, default=8745)
-    o.add_argument("--sin-navegador", dest="navegador", action="store_false")
-    return raiz
+    c = command("split", split_songs, "Split one or more songs and wait until they are done")
+    c.add_argument("songs", nargs="+", type=Path)
+    c.add_argument("--depth", choices=DEPTHS, default="instruments", help="how far to go (default: instruments)")
+    command("list", list_songs, "Saved songs and their state")
+    command("show", show, "The tracks of a song").add_argument("song")
+    command("cancel", cancel, "Stop a running split", ()).add_argument("song")
+    command("resume", resume, "Continue a waiting song (used by the page)", ()).add_argument("song")
+    command("models", download_models, "Download the missing models, about 2 GB in total", ())
+    c = command("open", open_page, "Open the page in the browser", ())
+    c.add_argument("--port", type=int, default=8745)
+    c.add_argument("--no-browser", dest="browser", action="store_false")
+    return root
 
 
-def _interrumpir(*_):
+def _interrupt(*_):
     raise KeyboardInterrupt
 
 
 def main() -> None:
-    for salida in (sys.stdout, sys.stderr):
-        salida.reconfigure(encoding="utf-8")  # Windows usa otra al escribir a un archivo o a otro programa
-    sistema.asegurar_ffmpeg()
-    signal.signal(signal.SIGTERM, _interrumpir)  # cancelar limpia igual que Ctrl+C
-    args = _argumentos().parse_args(sys.argv[1:] or ["abrir"])
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")  # Windows uses another one when writing to a file or another program
+    system.ensure_ffmpeg()
+    signal.signal(signal.SIGTERM, _interrupt)  # cancelling cleans up just like Ctrl+C
+    args = _parser().parse_args(sys.argv[1:] or ["open"])
     try:
-        args.funcion(args)
+        args.action(args)
     except KeyboardInterrupt:
         sys.exit(130)
     except Exception as error:
         if getattr(args, "json", False):
-            _linea({"evento": "error", "error": str(error)})
+            _line({"event": "error", "error": str(error)})
         print(f"\nstems: {error}", file=sys.stderr)
         sys.exit(1)

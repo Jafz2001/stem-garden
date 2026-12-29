@@ -1,20 +1,20 @@
-// Crear elementos y dar formato.
-export function h(etiqueta, atributos = {}, ...hijos) {
-  const nodo = document.createElement(etiqueta);
-  for (const [clave, valor] of Object.entries(atributos)) {
-    if (clave.startsWith('on')) nodo.addEventListener(clave.slice(2), valor);
-    else if (clave === 'datos') Object.assign(nodo.dataset, valor);
-    else if (valor === true) nodo.setAttribute(clave, '');
-    else if (valor !== false && valor != null) nodo.setAttribute(clave, valor);
+// Create elements and format values.
+export function h(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key === 'data') Object.assign(node.dataset, value);
+    else if (value === true) node.setAttribute(key, '');
+    else if (value !== false && value != null) node.setAttribute(key, value);
   }
-  nodo.append(...hijos.flat().filter(Boolean));
-  return nodo;
+  node.append(...children.flat().filter(Boolean));
+  return node;
 }
 
-export const boton = (texto, onclick, clase = '') => h('button', { type: 'button', class: clase, onclick }, texto);
+export const button = (text, onclick, className = '') => h('button', { type: 'button', class: className, onclick }, text);
 
-export const barra = (avance, nombre) => h('progress', { max: 1, value: avance, 'aria-label': nombre });
+export const bar = (progress, name) => h('progress', { max: 1, value: progress, 'aria-label': name });
 
-export const reloj = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export const porciento = (f) => `${Math.floor(f * 100)} %`;
+export const percent = (f) => `${Math.floor(f * 100)}%`;

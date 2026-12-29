@@ -1,0 +1,37 @@
+# Installs from scratch on the three systems, runs the tests and splits a sound with the real models.
+name: Tests
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows-latest, shell: cmd, stems: .\stems.bat, python: .venv\Scripts\python.exe }
+          - { system: ubuntu-latest, shell: bash, stems: ./stems, python: .venv/bin/python }
+          - { system: macos-latest, shell: bash, stems: ./stems, python: .venv/bin/python }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install
+        run: ${{ matrix.stems }} list
+      - name: Prepare the tests
+        run: ${{ matrix.python }} -m ensurepip && ${{ matrix.python }} -m pip install -q -e ".[tests]"
+      - name: Tests
+        run: ${{ matrix.python }} -m pytest -q
+      - name: Lint
+        run: ${{ matrix.python }} -m ruff check .
+      - name: Split with the models
+        run: |
+          ${{ matrix.python }} tests/tone.py "Canción ñ.wav"
+          ${{ matrix.stems }} split "Canción ñ.wav" --depth drums --json

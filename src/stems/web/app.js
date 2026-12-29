@@ -1,321 +1,327 @@
-// Estado de la página y lo que se ve. El servidor manda; aquí solo vive lo que se está mirando y oyendo.
-import { leer, mandar, subir } from './api.js';
-import { botonDeSonido, flor, onda, planta, svg } from './dibujo.js';
-import { barra, boton, h, porciento, reloj } from './html.js';
-import { Reproductor } from './reproductor.js';
+// Page state and what is shown. The server is in charge; only what is being viewed and heard lives here.
+import { read, send, upload } from './api.js';
+import { flower, plant, playSign, svg, waveform } from './drawing.js';
+import { bar, button, clock, h, percent } from './html.js';
+import { Player } from './player.js';
 
 const $ = (id) => document.getElementById(id);
-const SILENCIO = -60;  // dB: por debajo, la pista casi no suena en la canción
-const OPCIONES = {
-  voz: ['Voz e instrumental', 'Para karaoke o para sacar la voz.'],
-  instrumentos: ['Cada instrumento', 'Voz, batería, bajo, guitarra, piano y otros.'],
-  piezas: ['También la batería por piezas', 'Además bombo, caja, toms, hi-hat, ride y crash.'],
+const SILENCE = -60;  // dB: below this, the track is barely in the song
+const OPTIONS = {
+  vocals: ['Vocals and instrumental', 'For karaoke, or to lift the vocals.'],
+  instruments: ['Every instrument', 'Vocals, drums, bass, guitar, piano and other.'],
+  drums: ['The drum kit too', 'Also kick, snare, toms, hi-hat, ride and crash.'],
 };
-const AMPLIAR = { voz: ['instrumentos', 'Separar los instrumentos'], instrumentos: ['piezas', 'Separar la batería por piezas'] };
+const FURTHER = { vocals: ['instruments', 'Split the instruments'], instruments: ['drums', 'Split the drum kit'] };
 
-const { etapas, pistas: CATALOGO, frecuencia } = await leer(['inicio']);
-const idDeLaDireccion = () => decodeURIComponent(location.hash.slice(1)) || null;
-let canciones = [], porSubir = [], dibujada, ocultarAviso, cuadro;
-let actual = idDeLaDireccion();
-let sola = null;  // la pista que se oye sola; null = todas
-const abiertas = new Set(), subidas = new Map();
-const reproductor = new Reproductor(frecuencia, { alCambiar: mostrarTransporte, alFallar: avisar });
+const { stages, tracks: CATALOG, sampleRate } = await read(['start']);
+const idInAddress = () => decodeURIComponent(location.hash.slice(1)) || null;
+let songs = [], toUpload = [], drawn, hideNotice, frame;
+let current = idInAddress();
+let solo = null;  // the track heard on its own; null = all of them
+const opened = new Set(), uploads = new Map();
+const player = new Player(sampleRate, { onChange: showTransport, onError: notify });
 
-// Utilidades
+// Utilities
 
-const activa = (c) => c.estado === 'espera' || c.estado === 'separando';
-const cancionActual = () => canciones.find((c) => c.id === actual);
+const isActive = (s) => s.state === 'waiting' || s.state === 'splitting';
+const currentSong = () => songs.find((s) => s.id === current);
 
-function avisar({ message }) {
-  $('aviso').textContent = message;
-  $('aviso').hidden = false;
-  clearTimeout(ocultarAviso);
-  ocultarAviso = setTimeout(() => { $('aviso').hidden = true; }, 7000);
+function notify({ message }) {
+  $('notice').textContent = message;
+  $('notice').hidden = false;
+  clearTimeout(hideNotice);
+  hideNotice = setTimeout(() => { $('notice').hidden = true; }, 7000);
 }
 
-const intentar = (accion) => (...datos) => accion(...datos).catch(avisar);
+const attempt = (action) => (...args) => action(...args).catch(notify);
 
-// Qué pistas se ven y cuáles se oyen
+// Which tracks are shown and which are heard
 
-const etapasDe = (c) => etapas.slice(0, etapas.findIndex((e) => e.clave === c.hasta) + 1);
-const hecha = (c, etapa) => etapa.pistas.every((p) => p in c.pistas);
-const bateriaAbierta = (c) => abiertas.has(c.id);
+const stagesOf = (s) => stages.slice(0, stages.findIndex((stage) => stage.key === s.depth) + 1);
+const isDone = (s, stage) => stage.tracks.every((key) => key in s.tracks);
+const kitOpen = (s) => opened.has(s.id);
 
-function fraccion(c, etapa) {
-  if (hecha(c, etapa)) return 1;
-  return c.avance?.etapa === etapa.clave && c.avance.fase === 'separando' ? c.avance.fraccion : 0;
+function fractionOf(s, stage) {
+  if (isDone(s, stage)) return 1;
+  return s.progress?.stage === stage.key && s.progress.phase === 'splitting' ? s.progress.fraction : 0;
 }
 
-/** Las pistas que tiene la canción o que está por tener, con `fila` si ocupan una. */
-function pistasDe(c) {
-  const claves = activa(c) ? new Set(etapasDe(c).flatMap((e) => e.pistas)) : new Set(Object.keys(c.pistas));
-  return Object.keys(CATALOGO)
-    .filter((p) => claves.has(p) && (CATALOGO[p].madre !== 'bateria' || bateriaAbierta(c)))
-    .map((clave) => ({ clave, ...CATALOGO[clave], fila: clave !== 'instrumental' || !claves.has('bateria'), ...c.pistas[clave] }));
+/** The tracks a song has or is about to have; `row` tells whether they take one. */
+function tracksOf(s) {
+  const keys = new Set(isActive(s) ? stagesOf(s).flatMap((stage) => stage.tracks) : Object.keys(s.tracks));
+  return Object.keys(CATALOG)
+    .filter((key) => keys.has(key) && (CATALOG[key].parent !== 'drums' || kitOpen(s)))
+    .map((key) => ({ key, ...CATALOG[key], row: key !== 'instrumental' || !keys.has('drums'), ...s.tracks[key] }));
 }
 
-/** La pista y, si es una pieza, la batería: oír la batería abierta es oír todas sus piezas. */
-const linaje = ({ clave, madre }) => madre === 'bateria' ? [clave, madre] : [clave];
-const seOye = (pista) => !sola || linaje(pista).includes(sola);
+/** The track and, for a drum piece, the drums: hearing the open kit means hearing all its pieces. */
+const lineage = ({ key, parent }) => parent === 'drums' ? [key, parent] : [key];
+const isHeard = (track) => !solo || lineage(track).includes(solo);
 
-/** Las que suman la canción sin repetir sonidos: con la batería abierta van sus piezas en vez de ella. */
-const sonoras = (c) => pistasDe(c).filter(({ clave, fila }) => fila && clave in c.pistas && !(clave === 'bateria' && bateriaAbierta(c)));
+/** The ones that add up to the song without repeating sounds: with the kit open, its pieces instead of the drums. */
+const sounding = (s) => tracksOf(s).filter(({ key, row }) => row && key in s.tracks && !(key === 'drums' && kitOpen(s)));
 
-function mostrarLoQueSeOye(c) {
-  reproductor.oir(sonoras(c).filter(seOye).map((p) => p.clave));
-  for (const pista of pistasDe(c).filter((p) => p.fila)) filaDe(pista.clave).classList.toggle('muda', !seOye(pista));
-  dibujarPlanta();
-  mostrarTransporte();
+function showWhatIsHeard(s) {
+  player.hear(sounding(s).filter(isHeard).map((track) => track.key));
+  for (const track of tracksOf(s).filter((t) => t.row)) rowOf(track.key).classList.toggle('muted', !isHeard(track));
+  drawPlant();
+  showTransport();
 }
 
-/** Toca una pista sola, o todo con `null`. Si ya sonaba eso, pausa; si sonaba otra cosa, sigue en el mismo segundo. */
-function escuchar(c, clave) {
-  if (reproductor.sonando && sola === clave) return reproductor.pausar();
-  sola = clave;
-  mostrarLoQueSeOye(c);
-  reproductor.tocar();
+/** Plays one track, or everything with `null`. If that was already playing, pauses; otherwise keeps the same second. */
+function listen(s, key) {
+  if (player.playing && solo === key) return player.pause();
+  solo = key;
+  showWhatIsHeard(s);
+  player.play();
 }
 
-function alternarPiezas(c) {
-  if (!abiertas.delete(c.id)) abiertas.add(c.id);
-  if (CATALOGO[sola]?.madre === 'bateria') sola = 'bateria';
-  dibujar();
+function toggleKit(s) {
+  if (!opened.delete(s.id)) opened.add(s.id);
+  if (CATALOG[solo]?.parent === 'drums') solo = 'drums';
+  draw();
 }
 
-function elegir(id) {
-  actual = id;
-  sola = null;
+function choose(id) {
+  current = id;
+  solo = null;
   history.replaceState(null, '', id ? `#${encodeURIComponent(id)}` : ' ');
 }
 
-// La canción
+// The song
 
-const filaDe = (clave) => document.querySelector(`.pista[data-pista=${clave}]`);
+const rowOf = (key) => document.querySelector(`.track[data-track=${key}]`);
 
-function fila(c, { clave, nombre, madre, nivel, forma }) {
-  const lista = forma !== undefined, oir = `Oír solo ${nombre}`;
-  const clases = ['pista', madre === 'bateria' && 'pieza', !lista && 'creciendo'].filter(Boolean).join(' ');
-  const saltar = ({ offsetX, currentTarget }) => reproductor.ir(c.duracion * offsetX / currentTarget.clientWidth);
-  return h('li', { class: clases, datos: { pista: clave } },
-    h('button', { type: 'button', class: 'escuchar', disabled: !lista, title: oir, 'aria-label': oir, onclick: () => escuchar(c, clave) },
-      flor(clave, forma ?? c.forma, lista)),
-    h('div', { class: 'nombre' }, h('strong', {}, nombre), nivel < SILENCIO && h('small', {}, 'Casi no suena aquí'),
-      clave === 'bateria' && c.pistas.bombo && boton(bateriaAbierta(c) ? 'Juntar piezas' : 'Ver piezas', () => alternarPiezas(c), 'enlace')),
-    lista ? h('div', { class: 'sonido', onclick: saltar }, onda(forma))
-      : h('div', { class: 'sonido' }, onda(c.forma, 'fondo'), onda(c.forma, 'llena')),
-    !lista && h('output', { class: 'cuanto' }));
+function row(s, { key, name, parent, level, shape }) {
+  const ready = shape !== undefined, label = `Hear only ${name.toLowerCase()}`;
+  const classes = ['track', parent === 'drums' && 'piece', !ready && 'growing'].filter(Boolean).join(' ');
+  const jump = ({ offsetX, currentTarget }) => player.seek(s.duration * offsetX / currentTarget.clientWidth);
+  return h('li', { class: classes, data: { track: key } },
+    h('button', { type: 'button', class: 'listen', disabled: !ready, title: label, 'aria-label': label, onclick: () => listen(s, key) },
+      flower(key, shape ?? s.shape, ready)),
+    h('div', { class: 'name' }, h('strong', {}, name), level < SILENCE && h('small', {}, 'Barely in this song'),
+      key === 'drums' && s.tracks.kick && button(kitOpen(s) ? 'Close the kit' : 'Open the kit', () => toggleKit(s), 'link')),
+    ready ? h('div', { class: 'sound', onclick: jump }, waveform(shape))
+      : h('div', { class: 'sound' }, waveform(s.shape, 'backdrop'), waveform(s.shape, 'filled')),
+    !ready && h('output', { class: 'amount' }));
 }
 
-function estado(c) {
-  const pedir = (ruta, consulta) => intentar(async () => { await mandar('POST', ['canciones', c.id, ruta], consulta); await actualizar(); });
-  if (activa(c)) {
-    return h('section', { class: 'estado', 'aria-label': 'Avance' },
-      h('p', { id: 'que-pasa', role: 'status' }), boton('Cancelar', pedir('cancelar')),
-      h('div', { class: 'etapas' }, etapasDe(c).map((e) =>
-        h('div', { class: 'etapa', datos: { etapa: e.clave } }, h('span', {}, e.nombre), h('output'), barra(0, e.nombre)))));
+function status(s) {
+  const request = (action, query) => attempt(async () => {
+    await send('POST', ['songs', s.id, action], query);
+    await refresh();
+  });
+  if (isActive(s)) {
+    return h('section', { class: 'status', 'aria-label': 'Progress' },
+      h('p', { id: 'activity', role: 'status' }), button('Cancel', request('cancel')),
+      h('div', { class: 'stages' }, stagesOf(s).map((stage) =>
+        h('div', { class: 'stage', data: { stage: stage.key } }, h('span', {}, stage.name), h('output'), bar(0, stage.name)))));
   }
-  if (c.estado !== 'lista') {
-    return h('section', { class: 'estado problema' },
-      h('p', {}, c.estado === 'error' ? `No terminó: ${c.error}.` : 'La cancelaste antes de terminar.'),
-      boton('Seguir separando', pedir('seguir', { hasta: c.hasta }), 'principal'));
+  if (s.state !== 'done') {
+    return h('section', { class: 'status problem' },
+      h('p', {}, s.state === 'error' ? `It did not finish: ${s.error}.` : 'You cancelled it before it finished.'),
+      button('Keep splitting', request('resume', { depth: s.depth }), 'primary'));
   }
-  const [hasta, texto] = AMPLIAR[c.hasta] ?? [];
-  return hasta && h('section', { class: 'estado' }, boton(texto, pedir('seguir', { hasta })));
+  const [depth, text] = FURTHER[s.depth] ?? [];
+  return depth && h('section', { class: 'status' }, button(text, request('resume', { depth })));
 }
 
-const borrar = (c) => intentar(async () => {
-  if (!confirm(`¿Borrar «${c.nombre}» y todas sus pistas del disco?`)) return;
-  reproductor.pausar();
-  await mandar('DELETE', ['canciones', c.id]);
-  elegir(null);
-  await actualizar();
+const remove = (s) => attempt(async () => {
+  if (!confirm(`Delete “${s.name}” and all its tracks from the disk?`)) return;
+  player.pause();
+  await send('DELETE', ['songs', s.id]);
+  choose(null);
+  await refresh();
 });
 
-const abrirCarpeta = (c) => intentar(() => mandar('POST', ['canciones', c.id, 'carpeta']));
+const showFolder = (s) => attempt(() => send('POST', ['songs', s.id, 'folder']));
 
-const vacia = () => h('section', { class: 'vacia' }, h('h2', {}, 'Suelta una canción aquí'),
-  h('p', {}, 'Crece como una planta: de la canción salen la voz y los instrumentos, y cada uno abre su flor cuando está listo.'),
-  boton('Elegir archivo', () => $('archivos').click(), 'principal'));
+const empty = () => h('section', { class: 'empty' }, h('h2', {}, 'Drop a song here'),
+  h('p', {}, 'It grows like a plant: the vocals and instruments branch out of the song, and each one opens its flower when it is ready.'),
+  button('Choose a file', () => $('files').click(), 'primary'));
 
-function jardin(c) {
-  const raiz = h('button', { type: 'button', id: 'raiz', disabled: activa(c), title: 'Oír todo', 'aria-label': 'Oír todo', onclick: () => escuchar(c, null) },
-    botonDeSonido());
-  return h('div', { class: 'jardin' }, svg('svg', { id: 'planta' }), raiz,
-    h('ol', {}, pistasDe(c).filter((p) => p.fila).map((p) => fila(c, p))), h('i', { id: 'aguja', hidden: true }));
+function garden(s) {
+  const root = h('button', { type: 'button', id: 'root', disabled: isActive(s), title: 'Hear everything', 'aria-label': 'Hear everything',
+    onclick: () => listen(s, null) }, playSign());
+  return h('div', { class: 'garden' }, svg('svg', { id: 'plant' }), root,
+    h('ol', {}, tracksOf(s).filter((t) => t.row).map((t) => row(s, t))), h('i', { id: 'playhead', hidden: true }));
 }
 
-function dibujar() {
-  const c = cancionActual();
-  dibujada = c ? firma(c) : '';
-  if (!c) {
-    $('cancion').replaceChildren(vacia());
-    return mostrarTransporte();
+function draw() {
+  const s = currentSong();
+  drawn = s ? signature(s) : '';
+  if (!s) {
+    $('song').replaceChildren(empty());
+    return showTransport();
   }
-  if (activa(c) && c.hasta === 'piezas') abiertas.add(c.id);
-  $('cancion').replaceChildren(
-    h('header', { class: 'titulo' }, h('h2', {}, c.nombre), boton('Borrar', borrar(c), 'enlace'), boton(c.carpeta, abrirCarpeta(c), 'enlace carpeta')),
-    estado(c) || '', jardin(c));
-  observador.disconnect();
-  observador.observe($('planta'));
-  reproductor.cargar(c, Object.keys(c.pistas).filter((p) => p !== 'instrumental' || !c.pistas.bateria));
-  mostrarLoQueSeOye(c);
-  if (activa(c)) mostrarAvance(c);
+  if (isActive(s) && s.depth === 'drums') opened.add(s.id);
+  $('song').replaceChildren(
+    h('header', { class: 'title' }, h('h2', {}, s.name), button('Delete', remove(s), 'link'), button(s.folder, showFolder(s), 'link folder')),
+    status(s) || '', garden(s));
+  observer.disconnect();
+  observer.observe($('plant'));
+  player.load(s, Object.keys(s.tracks).filter((key) => key !== 'instrumental' || !s.tracks.drums));
+  showWhatIsHeard(s);
+  if (isActive(s)) showProgress(s);
 }
 
-function dibujarPlanta() {
-  const c = cancionActual(), lienzo = $('planta');
-  if (!c || !lienzo) return;
-  const arriba = lienzo.getBoundingClientRect().top;
-  const visibles = pistasDe(c), callada = (pista) => {
-    const hijas = visibles.filter((p) => p.madre === pista.clave);
-    return hijas.length ? hijas.every(callada) : !seOye(pista);
+function drawPlant() {
+  const s = currentSong(), canvas = $('plant');
+  if (!s || !canvas) return;
+  const top = canvas.getBoundingClientRect().top;
+  const visible = tracksOf(s);
+  const isHushed = (track) => {
+    const children = visible.filter((t) => t.parent === track.key);
+    return children.length ? children.every(isHushed) : !isHeard(track);
   };
-  const nodos = visibles.map((pista) => {
-    const { clave, madre, fila: visible, nivel = -24 } = pista;
-    const caja = visible && filaDe(clave).querySelector('.escuchar').getBoundingClientRect();
-    return { clave, madre, nivel, callado: callada(pista), y: visible ? caja.top + caja.height / 2 - arriba : null };
+  const nodes = visible.map((track) => {
+    const { key, parent, row: hasRow, level = -24 } = track;
+    const box = hasRow && rowOf(key).querySelector('.listen').getBoundingClientRect();
+    return { key, parent, level, hushed: isHushed(track), y: hasRow ? box.top + box.height / 2 - top : null };
   });
-  const raiz = planta(lienzo, nodos, (madre) => fraccion(c, etapas.find((e) => e.entrada === madre)));
-  $('raiz').style.top = `${raiz}px`;
+  const root = plant(canvas, nodes, (parent) => fractionOf(s, stages.find((stage) => stage.source === parent)));
+  $('root').style.top = `${root}px`;
 }
-const observador = new ResizeObserver(dibujarPlanta);
+const observer = new ResizeObserver(drawPlant);
 
-function queHace({ estado, avance }) {
-  if (estado === 'espera' || !avance) return 'En espera: parte cuando termine la canción que se está separando';
-  if (avance.fase === 'cargando') return `${avance.nombre}: cargando el modelo`;
-  if (avance.fase === 'bajando') return `Bajando el modelo, solo la primera vez: ${porciento(avance.fraccion)}`;
-  return `${porciento(avance.total)} de la canción${avance.restante === null ? '' : `, quedan ${reloj(avance.restante)}`}`;
+function activity({ state, progress }) {
+  if (state === 'waiting' || !progress) return 'Waiting: it starts when the song being split is done';
+  if (progress.phase === 'loading') return `${progress.name}: loading the model`;
+  if (progress.phase === 'downloading') return `Downloading the model, first time only: ${percent(progress.fraction)}`;
+  return `${percent(progress.total)} of the song${progress.remaining === null ? '' : `, ${clock(progress.remaining)} left`}`;
 }
 
-function mostrarAvance(c) {
-  $('que-pasa').textContent = queHace(c);
-  for (const etapa of etapasDe(c)) {
-    const cuanto = fraccion(c, etapa), nodo = document.querySelector(`.etapa[data-etapa=${etapa.clave}]`);
-    nodo.querySelector('progress').value = cuanto;
-    nodo.querySelector('output').textContent = porciento(cuanto);
-    for (const pista of etapa.pistas.map(filaDe).filter((p) => p?.classList.contains('creciendo'))) {
-      pista.style.setProperty('--crecido', cuanto);
-      pista.querySelector('.cuanto').textContent = porciento(cuanto);
+function showProgress(s) {
+  $('activity').textContent = activity(s);
+  for (const stage of stagesOf(s)) {
+    const amount = fractionOf(s, stage), node = document.querySelector(`.stage[data-stage=${stage.key}]`);
+    node.querySelector('progress').value = amount;
+    node.querySelector('output').textContent = percent(amount);
+    for (const track of stage.tracks.map(rowOf).filter((r) => r?.classList.contains('growing'))) {
+      track.style.setProperty('--growth', amount);
+      track.querySelector('.amount').textContent = percent(amount);
     }
   }
-  dibujarPlanta();
+  drawPlant();
 }
 
-// Transporte
+// Transport
 
-function mostrarTransporte() {
-  const c = cancionActual(), sonando = reproductor.sonando;
-  // Mientras se separa se pueden oír las pistas listas, pero todavía no el total.
-  const hay = Boolean(c && Object.keys(c.pistas).length && (sola || !activa(c)));
-  $('transporte').hidden = !hay;
-  if (!hay) return;
-  $('tocar').classList.toggle('sonando', sonando);
-  $('tocar').setAttribute('aria-label', sonando ? 'Pausar' : 'Tocar');
-  $('raiz').classList.toggle('sonando', sonando && !sola);
-  for (const nodo of document.querySelectorAll('.pista')) nodo.classList.toggle('sonando', sonando && nodo.dataset.pista === sola);
-  $('que-suena').replaceChildren(ramo(sola ? [[sola, c.pistas[sola]]] : principales(c)), h('strong', {}, sola ? `Solo ${CATALOGO[sola].nombre}` : 'Todo'));
-  $('duracion').textContent = reloj(c.duracion);
-  $('posicion').max = c.duracion;
-  mover();
+function showTransport() {
+  const s = currentSong(), playing = player.playing;
+  // While splitting, the finished tracks can be heard, but not the whole song yet.
+  const available = Boolean(s && Object.keys(s.tracks).length && (solo || !isActive(s)));
+  $('transport').hidden = !available;
+  if (!available) return;
+  $('play').classList.toggle('playing', playing);
+  $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  $('root').classList.toggle('playing', playing && !solo);
+  for (const node of document.querySelectorAll('.track')) node.classList.toggle('playing', playing && node.dataset.track === solo);
+  $('now-playing').replaceChildren(bouquet(solo ? [[solo, s.tracks[solo]]] : mainTracks(s)),
+    h('strong', {}, solo ? `Only ${CATALOG[solo].name.toLowerCase()}` : 'Everything'));
+  $('duration').textContent = clock(s.duration);
+  $('position').max = s.duration;
+  move();
 }
 
-function mover() {
-  const c = cancionActual(), aguja = $('aguja');
-  if (!c || !aguja) return;
-  const segundo = reproductor.posicion, sonido = document.querySelector('.pista .sonido');
-  $('tiempo').textContent = reloj(segundo);
-  $('posicion').value = segundo;
-  aguja.hidden = !segundo;
-  aguja.style.left = `${sonido.offsetLeft + sonido.clientWidth * segundo / c.duracion}px`;
-  for (const nodo of document.querySelectorAll('.pista:not(.muda)')) {
-    nodo.style.setProperty('--latido', reproductor.sonando ? .78 + .42 * latido(c, nodo.dataset.pista) : 1);
+function move() {
+  const s = currentSong(), playhead = $('playhead');
+  if (!s || !playhead) return;
+  const second = player.position, sound = document.querySelector('.track .sound');
+  $('time').textContent = clock(second);
+  $('position').value = second;
+  playhead.hidden = !second;
+  playhead.style.left = `${sound.offsetLeft + sound.clientWidth * second / s.duration}px`;
+  for (const node of document.querySelectorAll('.track:not(.muted)')) {
+    node.style.setProperty('--beat', player.playing ? .78 + .42 * beat(s, node.dataset.track) : 1);
   }
-  cancelAnimationFrame(cuadro);
-  if (reproductor.sonando) cuadro = requestAnimationFrame(mover);
+  cancelAnimationFrame(frame);
+  if (player.playing) frame = requestAnimationFrame(move);
 }
 
-/** Una flor late con su pista; la de la batería abierta, con la más fuerte de sus piezas. */
-const latido = (c, clave) => Math.max(...sonoras(c).filter((p) => linaje(p).includes(clave)).map((p) => reproductor.nivel(p.clave)), 0);
+/** A flower beats with its track; the open kit's, with the loudest of its pieces. */
+const beat = (s, key) => Math.max(...sounding(s).filter((t) => lineage(t).includes(key)).map((t) => player.level(t.key)), 0);
 
-const alternarSonido = () => reproductor.sonando ? reproductor.pausar() : reproductor.tocar();
+const togglePlay = () => player.playing ? player.pause() : player.play();
 
-// Las canciones guardadas
+// Saved songs
 
-const principales = (c) => Object.entries(c.pistas).filter(([clave, { madre, nivel }]) =>
-  !['instrumental', 'restos'].includes(clave) && madre !== 'bateria' && nivel > SILENCIO);
+const mainTracks = (s) => Object.entries(s.tracks).filter(([key, { parent, level }]) =>
+  !['instrumental', 'bleed'].includes(key) && parent !== 'drums' && level > SILENCE);
 
-const ramo = (flores) => h('span', { class: 'ramo' }, flores.map(([clave, { forma }]) => h('span', { datos: { pista: clave } }, flor(clave, forma))));
+const bouquet = (tracks) => h('span', { class: 'bouquet' },
+  tracks.map(([key, { shape }]) => h('span', { data: { track: key } }, flower(key, shape))));
 
-function mostrarRamos() {
-  const estados = { espera: 'En espera', error: 'No terminó', cancelada: 'Cancelada' };
-  $('ramos').replaceChildren(
-    ...[...subidas].map(([nombre, cuanto]) => h('div', { class: 'entrada' }, h('strong', {}, nombre),
-      h('small', {}, cuanto < 1 ? `Subiendo ${porciento(cuanto)}` : 'Leyendo el audio'), barra(cuanto, `Subida de ${nombre}`))),
-    ...canciones.map((c) => h('a', { class: 'entrada', href: `#${encodeURIComponent(c.id)}`, 'aria-current': c.id === actual && 'page' },
-      ramo(principales(c)), h('strong', {}, c.nombre),
-      h('small', {}, c.avance ? `${porciento(c.avance.total)}, ${c.avance.nombre.toLowerCase()}` : estados[c.estado] ?? reloj(c.duracion)),
-      activa(c) && barra(c.avance?.total ?? 0, `Avance de ${c.nombre}`))));
+function showLibrary() {
+  const states = { waiting: 'Waiting', error: 'Did not finish', cancelled: 'Cancelled' };
+  $('library').replaceChildren(
+    ...[...uploads].map(([name, amount]) => h('div', { class: 'entry' }, h('strong', {}, name),
+      h('small', {}, amount < 1 ? `Uploading ${percent(amount)}` : 'Reading the audio'), bar(amount, `Upload of ${name}`))),
+    ...songs.map((s) => h('a', { class: 'entry', href: `#${encodeURIComponent(s.id)}`, 'aria-current': s.id === current && 'page' },
+      bouquet(mainTracks(s)), h('strong', {}, s.name),
+      h('small', {}, s.progress ? `${percent(s.progress.total)}, ${s.progress.name.toLowerCase()}` : states[s.state] ?? clock(s.duration)),
+      isActive(s) && bar(s.progress?.total ?? 0, `Progress of ${s.name}`))));
 }
 
-// Agregar
+// Adding songs
 
-function preguntar(archivos) {
-  porSubir = [...archivos];
-  if (!porSubir.length) return;
-  $('elegidas').textContent = porSubir.map((a) => a.name).join(', ');
-  $('preguntar').returnValue = '';
-  $('preguntar').showModal();
+function ask(files) {
+  toUpload = [...files];
+  if (!toUpload.length) return;
+  $('chosen').textContent = toUpload.map((file) => file.name).join(', ');
+  $('ask').returnValue = '';
+  $('ask').showModal();
 }
 
-const separar = intentar(async (archivo, hasta) => {
-  subidas.set(archivo.name, 0);
+const split = attempt(async (file, depth) => {
+  uploads.set(file.name, 0);
   try {
-    const nueva = await subir(archivo, hasta, (cuanto) => { subidas.set(archivo.name, cuanto); mostrarRamos(); });
-    elegir(nueva.id);
+    const added = await upload(file, depth, (amount) => { uploads.set(file.name, amount); showLibrary(); });
+    choose(added.id);
   } finally {
-    subidas.delete(archivo.name);
-    await actualizar();
+    uploads.delete(file.name);
+    await refresh();
   }
 });
 
-// Actualización
+// Updates
 
-const firma = (c) => JSON.stringify([c.id, c.estado, c.hasta, Object.keys(c.pistas), bateriaAbierta(c)]);
+const signature = (s) => JSON.stringify([s.id, s.state, s.depth, Object.keys(s.tracks), kitOpen(s)]);
 
-async function actualizar() {
-  canciones = await leer(['canciones']);
-  if (!cancionActual()) elegir(canciones[0]?.id ?? null);
-  mostrarRamos();
-  const c = cancionActual();
-  if ((c ? firma(c) : '') !== dibujada) dibujar();
-  else if (c && activa(c)) mostrarAvance(c);
+async function refresh() {
+  songs = await read(['songs']);
+  if (!currentSong()) choose(songs[0]?.id ?? null);
+  showLibrary();
+  const s = currentSong();
+  if ((s ? signature(s) : '') !== drawn) draw();
+  else if (s && isActive(s)) showProgress(s);
 }
 
-async function vigilar() {
-  await actualizar().catch(avisar);
-  setTimeout(vigilar, canciones.some(activa) ? 700 : 3000);
+async function watch() {
+  await refresh().catch(notify);
+  setTimeout(watch, songs.some(isActive) ? 700 : 3000);
 }
 
-$('tocar').append(botonDeSonido());
-$('tocar').onclick = alternarSonido;
-$('posicion').oninput = (e) => reproductor.ir(Number(e.target.value));
-$('agregar').onclick = () => $('archivos').click();
-$('archivos').onchange = (e) => { preguntar(e.target.files); e.target.value = ''; };
-$('profundidades').append(...etapas.map(({ clave }) => h('label', {},
-  h('input', { type: 'radio', name: 'hasta', value: clave, checked: clave === 'instrumentos' }),
-  h('strong', {}, OPCIONES[clave][0]), h('small', {}, OPCIONES[clave][1]))));
-$('preguntar').onclose = () => {
-  if ($('preguntar').returnValue !== 'separar') return;
-  const hasta = new FormData($('preguntar').querySelector('form')).get('hasta');
-  porSubir.forEach((archivo) => separar(archivo, hasta));
+$('play').append(playSign());
+$('play').onclick = togglePlay;
+$('position').oninput = (e) => player.seek(Number(e.target.value));
+$('add').onclick = () => $('files').click();
+$('files').onchange = (e) => { ask(e.target.files); e.target.value = ''; };
+$('depths').append(...stages.map(({ key }) => h('label', {},
+  h('input', { type: 'radio', name: 'depth', value: key, checked: key === 'instruments' }),
+  h('strong', {}, OPTIONS[key][0]), h('small', {}, OPTIONS[key][1]))));
+$('ask').onclose = () => {
+  if ($('ask').returnValue !== 'split') return;
+  const depth = new FormData($('ask').querySelector('form')).get('depth');
+  toUpload.forEach((file) => split(file, depth));
 };
-addEventListener('hashchange', () => { elegir(idDeLaDireccion()); mostrarRamos(); dibujar(); });
-addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('soltar'); });
-addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('soltar'); });
-addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('soltar'); preguntar(e.dataTransfer.files); });
+addEventListener('hashchange', () => { choose(idInAddress()); showLibrary(); draw(); });
+addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('dropping'); ask(e.dataTransfer.files); });
 addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || $('transporte').hidden || e.target.closest('button, a, dialog')) return;
+  if (e.code !== 'Space' || $('transport').hidden || e.target.closest('button, a, dialog')) return;
   e.preventDefault();
-  alternarSonido();
+  togglePlay();
 });
-vigilar();
+watch();

@@ -1,0 +1,146 @@
+"""Splits a song stage by stage and keeps its progress in the record."""
+import logging
+import tempfile
+import time
+from collections.abc import Callable
+from contextlib import contextmanager
+from pathlib import Path
+
+from stems import audio, system
+from stems.songs import MODELS, OUTPUT, WORK, Song
+from stems.stages import STAGES, TRACKS, Stage
+
+# audio-separator rescales stems that go over 1.0, which breaks the balance between tracks.
+# Each stage goes in at half volume, and its results come back doubled.
+HEADROOM = 0.5
+REPORT_EVERY = 0.3  # seconds between writes to the record
+
+Report = Callable[[str, float], None]                              # (phase, fraction of the stage)
+Splitter = Callable[[Stage, Path, Path, Report], dict[str, Path]]  # -> name the model gives it: file
+
+
+@contextmanager
+def _turn():
+    """One job at a time on this computer: the graphics card cannot hold two."""
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    with (OUTPUT / ".turn").open("w") as f:
+        while not system.lock(f):
+            time.sleep(REPORT_EVERY)
+        for leftover in MODELS.glob("*.partial"):  # downloads of a process that died abruptly
+            leftover.unlink()
+        yield
+
+
+def _open_separator(folder: Path, report: Report):
+    """audio-separator's Separator, telling `report` how far along it is."""
+    from audio_separator.separator import Separator, separator
+    from audio_separator.separator.architectures import mdxc_separator
+
+    class Bar:
+        """Stands in for tqdm inside audio-separator."""
+        phase = "splitting"
+
+        def __init__(self, chunks=None, total=None, **_):
+            self.chunks, self.total, self.done = chunks, total or len(chunks or ()), 0
+
+        def __iter__(self):
+            for chunk in self.chunks:
+                yield chunk
+                self.update(1)
+
+        def update(self, amount):
+            self.done += amount
+            report(self.phase, self.done / self.total if self.total else 0)
+
+        def close(self):
+            pass
+
+    class DownloadBar(Bar):
+        phase = "downloading"
+
+    mdxc_separator.tqdm, separator.tqdm = Bar, DownloadBar
+    return Separator(log_level=logging.ERROR, model_file_dir=str(MODELS), output_dir=str(folder), output_format="WAV",
+                     normalization_threshold=1.0, use_soundfile=True)
+
+
+def download_models(on_progress: Callable[[Stage, float], None]) -> None:
+    """Downloads and verifies the missing models, so that splitting no longer needs the internet."""
+    with _turn():
+        for stage in STAGES:
+            separator = _open_separator(MODELS, lambda _, fraction, stage=stage: on_progress(stage, fraction))
+            separator.download_model_files(stage.model)
+            on_progress(stage, 1)
+
+
+def split_with_model(stage: Stage, source: Path, folder: Path, report: Report) -> dict[str, Path]:
+    report("loading", 0)
+    separator = _open_separator(folder, report)
+    separator.load_model(stage.model)
+    # The files are named "<source>_(<stem>)_<model>.wav"
+    files = [folder / Path(name).name for name in separator.separate(str(source))]
+    return {file.stem.rpartition("_(")[2].partition(")")[0].lower(): file for file in files}
+
+
+class Progress:
+    """Turns what each stage reports into overall progress and time left."""
+
+    def __init__(self, song: Song, stages: list[Stage], on_progress: Callable[[dict], None]):
+        self.song, self.on_progress = song, on_progress
+        self.total, self.finished = sum(s.weight for s in stages), 0.0
+        self.started, self.last = time.monotonic(), 0.0
+        self.stage, self.phase = None, None
+
+    def begin(self, stage: Stage) -> None:
+        if self.stage:
+            self.finished += self.stage.weight
+        self.stage, self.phase = stage, None
+
+    def __call__(self, phase: str, fraction: float) -> None:
+        now = time.monotonic()
+        if phase == self.phase and fraction < 1 and now - self.last < REPORT_EVERY:
+            return
+        self.phase, self.last = phase, now
+        done = fraction if phase == "splitting" else 0.0
+        total = (self.finished + self.stage.weight * done) / self.total
+        remaining = round((now - self.started) * (1 - total) / total) if total > 0.03 else None
+        progress = {"stage": self.stage.key, "name": self.stage.name, "phase": phase, "fraction": round(fraction, 3),
+                    "total": round(total, 3), "remaining": remaining}
+        self.song.save(progress=progress)
+        self.on_progress(progress)
+
+
+def _run_stage(song: Song, stage: Stage, splitter: Splitter, progress: Progress) -> None:
+    progress.begin(stage)
+    with tempfile.TemporaryDirectory(dir=song.folder, prefix=WORK) as temporary:
+        source = Path(temporary) / "source.wav"
+        audio.convert(song.file(stage.source) if stage.source else song.original, source, HEADROOM)
+        obtained = splitter(stage, source, Path(temporary), progress)
+        if missing := set(stage.outputs) - set(obtained):
+            raise RuntimeError(f"the model {stage.model} did not return: {', '.join(sorted(missing))}")
+        measures = {}
+        for stem, key in stage.outputs.items():
+            sound = audio.read(obtained[stem]) / HEADROOM
+            audio.write(song.folder / TRACKS[key].file, sound)
+            measures[key] = audio.measure(sound)
+    song.add_tracks(measures)
+    if stage.source is None:
+        song.original.unlink()
+
+
+def split(song: Song, on_progress: Callable[[dict], None] = lambda _: None, splitter: Splitter = split_with_model) -> None:
+    """Runs the stages a waiting song lacks. Waits its turn if another one is running."""
+    with song.claim():
+        try:
+            with _turn():
+                song.save(state="splitting")
+                stages = song.pending()
+                progress = Progress(song, stages, on_progress)
+                for stage in stages:
+                    _run_stage(song, stage, splitter, progress)
+            song.save(state="done", progress=None)
+        except KeyboardInterrupt:
+            song.save(state="cancelled", progress=None)
+            raise
+        except Exception as error:
+            song.save(state="error", error=str(error) or type(error).__name__, progress=None)
+            raise
