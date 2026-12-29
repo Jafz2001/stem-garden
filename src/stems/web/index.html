@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stems</title>
+<link rel="icon" href="icono.svg">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="barra">
+  <h1><img src="icono.svg" alt="" width="34" height="34">Stems</h1>
+  <button type="button" class="principal" id="agregar">Separar canción</button>
+</header>
+<div class="taller">
+  <nav id="ramos" aria-label="Canciones"></nav>
+  <main id="cancion"></main>
+</div>
+<footer id="transporte" hidden>
+  <button type="button" id="tocar" aria-label="Tocar"></button>
+  <div id="que-suena" aria-live="polite"></div>
+  <output id="tiempo">0:00</output>
+  <input type="range" id="posicion" min="0" step="0.1" value="0" aria-label="Posición en la canción">
+  <output id="duracion">0:00</output>
+</footer>
+<input type="file" id="archivos" accept="audio/*,video/*" multiple hidden>
+<dialog id="preguntar" aria-labelledby="pregunta">
+  <form method="dialog">
+    <h2 id="pregunta">¿Hasta dónde la separamos?</h2>
+    <p id="elegidas"></p>
+    <fieldset id="profundidades"></fieldset>
+    <div class="botones">
+      <button value="">Volver</button>
+      <button value="separar" class="principal">Separar</button>
+    </div>
+  </form>
+</dialog>
+<p id="aviso" role="status" hidden></p>
+<script type="module" src="app.js"></script>
+</body>
+</html>

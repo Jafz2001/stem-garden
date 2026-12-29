@@ -1,0 +1,19 @@
+#!/bin/sh
+# Lanzador para Mac y Linux: instala lo que falta la primera vez y pasa la orden. Sin orden, abre la interfaz.
+set -e
+RAIZ="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+VENV="$RAIZ/.venv"
+if [ ! -f "$VENV/listo" ] || [ "$RAIZ/pyproject.toml" -nt "$VENV/listo" ]; then
+  command -v ffmpeg >/dev/null || { echo "Falta ffmpeg. En Mac: brew install ffmpeg. En Linux: sudo apt install ffmpeg" >&2; exit 1; }
+  echo "Preparando Stems, solo la primera vez (baja unos 3 GB)…" >&2
+  if [ ! -x "$VENV/bin/python" ]; then
+    for PY in python3.12 python3.11 python3.13 python3.10 ""; do command -v "$PY" >/dev/null && break; done
+    if [ -n "$PY" ]; then "$PY" -m venv "$VENV"
+    elif command -v uv >/dev/null; then uv venv -q --python 3.12 "$VENV"
+    else echo "Falta Python entre 3.10 y 3.13: https://www.python.org/downloads/" >&2; exit 1; fi
+  fi
+  if "$VENV/bin/python" -m pip --version >/dev/null 2>&1; then "$VENV/bin/python" -m pip install -q --disable-pip-version-check -e "$RAIZ" >&2
+  else uv pip install -q --python "$VENV/bin/python" -e "$RAIZ" >&2; fi
+  touch "$VENV/listo"
+fi
+exec "$VENV/bin/python" -m stems "$@"

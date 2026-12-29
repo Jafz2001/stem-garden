@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stems"
+version = "1.0.0"
+description = "Separa canciones en voz, instrumentos y piezas de batería, con interfaz web o desde la terminal"
+requires-python = ">=3.10"
+# La variante [cpu] es solo de onnxruntime: estos modelos corren en torch, que sí usa la gráfica.
+dependencies = ["audio-separator[cpu]==0.49.1", "audioread", "numpy", "soundfile>=0.12"]
+
+[project.optional-dependencies]
+pruebas = ["pytest", "ruff"]
+
+[project.scripts]
+stems = "stems.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+stems = ["web/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["pruebas"]
+
+[tool.ruff]
+line-length = 130
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
