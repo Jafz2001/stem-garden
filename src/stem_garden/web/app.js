@@ -85,7 +85,7 @@ const isHeard = ({ key }) => !solo || lineage(key).includes(solo);
 
 /** The tracks that come out of this one, if they are all ready. */
 function pieces(s, key) {
-  const all = [...expected(s)].filter((piece) => holder(piece) === key);
+  const keys = expected(s), all = [...keys].filter((piece) => holder(piece) === key && !givesUp(piece, keys));
   return all.every((piece) => piece in s.tracks) ? all : [];
 }
 
